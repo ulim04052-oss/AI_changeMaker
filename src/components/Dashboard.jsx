@@ -16,7 +16,15 @@ export default function Dashboard({
   const [scope, setScope] = useState('mine');
   const [view, setView] = useState(initialView);
   const [editingMe, setEditingMe] = useState(false);
+  const [open, setOpen] = useState({ today: true, issues: true, week: true }); // 오른쪽 칸 펼침
   const mine = scope === 'mine';
+  const pickScope = (sc) => {
+    setScope(sc);
+    // 팀 보기는 할 일이 많아서 처음엔 접어 둬요
+    const o = sc === 'mine';
+    setOpen({ today: o, issues: o, week: o });
+  };
+  const toggle = (k) => setOpen((x) => ({ ...x, [k]: !x[k] }));
 
   const prods = useMemo(
     () => (mine ? myProducts(products, me) : teamProducts(products, users, me)),
@@ -110,8 +118,8 @@ export default function Dashboard({
             )}
           </section>
           <nav className="card dash-nav" aria-label="메뉴">
-            <button className={'menu-item' + (mine ? ' current strong' : '')} aria-current={mine ? 'page' : undefined} onClick={() => setScope('mine')}>나의 제품 일정</button>
-            <button className={'menu-item' + (!mine ? ' current strong' : '')} aria-current={!mine ? 'page' : undefined} onClick={() => setScope('team')}>팀의 제품 일정</button>
+            <button className={'menu-item' + (mine ? ' current strong' : '')} aria-current={mine ? 'page' : undefined} onClick={() => pickScope('mine')}>나의 제품 일정</button>
+            <button className={'menu-item' + (!mine ? ' current strong' : '')} aria-current={!mine ? 'page' : undefined} onClick={() => pickScope('team')}>팀의 제품 일정</button>
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
         </aside>
@@ -153,7 +161,6 @@ export default function Dashboard({
               })}
             </div>
             <div className="dash-legend">
-              <span>색 = 제품</span>
               {prods.map((p) => <span key={p.id} className="row gap6"><span className="dot" style={dot(p)} />{shortName(p.name)}</span>)}
             </div>
           </section>
@@ -179,8 +186,8 @@ export default function Dashboard({
                       </span>
                     </span>
                     <span className="dash-progress">
-                      <span className="muted small">진행 {done} / {total}단계</span>
-                      <span className="bar"><span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%`, background: colorOf(p.color).dot }} /></span>
+                      <span className="muted small">진행 {total ? Math.round((done / total) * 10) : 0} / 10단계</span>
+                      <span className="bar"><span style={{ width: `${total ? Math.round((done / total) * 10) * 10 : 0}%`, background: colorOf(p.color).dot }} /></span>
                     </span>
                     <span className="muted" aria-hidden="true">›</span>
                   </button>
@@ -192,24 +199,20 @@ export default function Dashboard({
 
         <aside className="dash-right">
           <section className="card">
-            <div className="row gap8">
-              <h2 className="card-title grow">오늘 해야 할 업무</h2>
-              <span className="strong small">{today.replaceAll('-', '.')} ({weekday(today)})</span>
-            </div>
-            {todayList.length === 0 && <div className="muted small">오늘은 할 일이 없어요.</div>}
-            {todayList.map((e) => (
+            <Fold title="오늘 해야 할 업무" open={open.today} onToggle={() => toggle('today')}
+              right={<span className="strong small">{today.replaceAll('-', '.')} ({weekday(today)})</span>} />
+            {open.today && todayList.length === 0 && <div className="muted small">오늘은 할 일이 없어요.</div>}
+            {open.today && todayList.map((e) => (
               <TaskRow key={e.id} e={e} p={pById[e.productId]} sub={shortName(pById[e.productId].name) + who(pById[e.productId])}
                 onToggle={() => onToggleDone(e.id)} onOpen={() => onOpenEvent(e)} />
             ))}
           </section>
 
           <section className="card">
-            <div className="row gap8">
-              <h2 className="card-title grow">이슈 / 알림</h2>
-              {issues.length > 0 && <span className="count-badge">{issues.length}</span>}
-            </div>
-            {issues.length === 0 && <div className="muted small">지난 일정은 모두 완료됐어요.</div>}
-            {issues.map((i) => (
+            <Fold title="이슈 / 알림" open={open.issues} onToggle={() => toggle('issues')}
+              right={open.issues && issues.length > 0 ? <span className="count-badge">{issues.length}</span> : null} />
+            {open.issues && issues.length === 0 && <div className="muted small">지난 일정은 모두 완료됐어요.</div>}
+            {open.issues && issues.map((i) => (
               <button key={i.key} className={'dash-issue ' + i.tone} onClick={() => onOpenEvent({ id: i.stepId, productId: i.p.id, date: i.date })}>
                 <span className="strong" aria-hidden="true">!</span>
                 <span className="col">
@@ -221,12 +224,10 @@ export default function Dashboard({
           </section>
 
           <section className="card">
-            <div className="row gap8">
-              <h2 className="card-title grow">이번 주까지 해야 할 업무</h2>
-              <span className="muted small">{md(today)} ~ {md(weekEnd)}</span>
-            </div>
-            {weekList.length === 0 && <div className="muted small">이번 주 일정이 없어요.</div>}
-            <ul className="dash-week">
+            <Fold title="이번 주까지 해야 할 업무" open={open.week} onToggle={() => toggle('week')}
+              right={<span className="muted small">{md(today)} ~ {md(weekEnd)}</span>} />
+            {open.week && weekList.length === 0 && <div className="muted small">이번 주 일정이 없어요.</div>}
+            {open.week && <ul className="dash-week">
               {weekList.map((e) => {
                 const p = pById[e.productId];
                 return (
@@ -242,10 +243,22 @@ export default function Dashboard({
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
           </section>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function Fold({ title, open, onToggle, right }) {
+  return (
+    <div className="row gap8">
+      <button className="fold-btn grow" aria-expanded={open} onClick={onToggle}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none' }}><path d="M9 6l6 6-6 6" /></svg>
+        <span className="card-title">{title}</span>
+      </button>
+      {right}
     </div>
   );
 }
