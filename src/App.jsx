@@ -522,7 +522,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
         </aside>
         <main className="main">
           <Notices
-            banner={banner}
+            // 왼쪽 상세에서 날짜를 바꿀 때 뜨는 질문은 왼쪽에만 보여요
+            banner={banner && banner.stepId && banner.stepId === detailId ? null : banner}
             toast={toast}
             backupNag={showBackupNag ? daysSinceBackup : null}
             onBackupNow={doExport}
