@@ -238,3 +238,18 @@ function registerUser(name, team) {
   }
   return JSON.stringify(readUsers_());
 }
+
+// 팀원 관리 창에서 저장하면 불려요. '사용자' 탭 전체를 이 목록으로 바꿔요.
+function saveUsers(json) {
+  var list = JSON.parse(json) || [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    writeRows_('users', list.filter(function (u) { return u && String(u.name || '').trim(); }).map(function (u) {
+      return [String(u.name).trim(), String(u.team || '').trim(), String(u.email || '').trim()];
+    }));
+  } finally {
+    lock.releaseLock();
+  }
+  return JSON.stringify(readUsers_());
+}

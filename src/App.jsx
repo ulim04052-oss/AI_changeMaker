@@ -23,7 +23,8 @@ import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
 import { findMe } from './data/people.js';
-import { registerUser } from './storage/storage.js';
+import { registerUser, saveUsers } from './storage/storage.js';
+import TeamDialog from './components/TeamDialog.jsx';
 
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
@@ -404,6 +405,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     daysSinceBackup,
     onTemplates: () => { setSettingsOpen(false); setDialog({ type: 'templates' }); },
     onDashboard: () => { setDetailId(null); setBanner(null); setPage('dashboard'); },
+    onTeam: () => { setSettingsOpen(false); setDialog({ type: 'team' }); },
     onKinds: () => { setSettingsOpen(false); setDialog({ type: 'kinds' }); },
     onExport: doExport,
     onImportFile: pickImportFile,
@@ -438,6 +440,19 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onTypesChange={(productTypes) => setData((d) => ({ ...d, productTypes }))}
           onClose={() => setDialog(null)}
           onSave={(f) => saveProductInfo(product.id, f)}
+        />
+      )}
+      {dialog?.type === 'team' && (
+        <TeamDialog
+          users={data.users || []}
+          meEmail={data.me || ''}
+          onClose={() => setDialog(null)}
+          onSave={async (list) => {
+            const users = await saveUsers(list);
+            setData((d) => ({ ...d, users }));
+            setDialog(null);
+            showToast(`팀원 목록을 저장했어요. (${users.length}명)`);
+          }}
         />
       )}
       {dialog?.type === 'kinds' && (
@@ -520,12 +535,14 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onOpenProduct={(p, date) => openFromDash({ productId: p.id, date: date || todayIso() })}
           onOpenEvent={(e) => openFromDash({ productId: e.productId, date: e.date, eventId: e.id })}
           onToggleDone={toggleDone}
+          onTeam={() => setDialog({ type: 'team' })}
           onRegister={async (name, team) => {
             const users = await registerUser(data.users || [], data.me || '', name, team);
             setData((d) => ({ ...d, users }));
           }}
         />
-        <Notices toast={toast} onUndo={undo} onCloseToast={() => setToast(null)} />
+        <div className="dash-toast"><Notices toast={toast} onUndo={undo} onCloseToast={() => setToast(null)} /></div>
+        {dialogs}
       </>
     );
   }

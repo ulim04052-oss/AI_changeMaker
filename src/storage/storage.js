@@ -68,6 +68,12 @@ export async function loadAll() {
   return { ...normalize(res.data), users: res.users || [], me: res.me || '' };
 }
 
+// 팀원 관리 창: 사용자 목록 전체 저장 → 저장된 목록
+export async function saveUsers(list) {
+  if (storageMode() === 'demo') return list;
+  return JSON.parse(await call('saveUsers', JSON.stringify(list)));
+}
+
 // 로그인한 계정의 이름 · 팀 등록/수정 → 새 사용자 목록
 export async function registerUser(users, me, name, team) {
   if (storageMode() === 'demo') {

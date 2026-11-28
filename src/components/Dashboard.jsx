@@ -11,7 +11,7 @@ const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
 // 첫 화면: 나의/팀의 제품 일정 한눈에 보기
 export default function Dashboard({
   products, users, meEmail, me, today, initialView, saveStatus, onRetrySave, onReload,
-  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister,
+  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam,
 }) {
   const [scope, setScope] = useState('mine');
   const [view, setView] = useState(initialView);
@@ -120,6 +120,8 @@ export default function Dashboard({
           <nav className="card dash-nav" aria-label="메뉴">
             <button className={'menu-item' + (mine ? ' current strong' : '')} aria-current={mine ? 'page' : undefined} onClick={() => pickScope('mine')}>나의 제품 일정</button>
             <button className={'menu-item' + (!mine ? ' current strong' : '')} aria-current={!mine ? 'page' : undefined} onClick={() => pickScope('team')}>팀의 제품 일정</button>
+            <div className="menu-sep" />
+            <button className="menu-item" onClick={onTeam}>팀원 관리</button>
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
         </aside>
