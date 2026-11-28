@@ -99,9 +99,10 @@ export const monthGrid = (year, month) => {
 export const ruleText = (base, n, unit) => `${base} ${n}${unit} 전`;
 
 // 런칭일 + 간격 → 완제품 입고, 부자재 입고
+// gaps.fixedFinished / gaps.fixedMaterial: 제품 정보 수정에서 날짜를 직접 고른 경우 (런칭일 기준 계산 대신 그 날짜)
 export const arrivals = (launch, gaps) => {
-  const finished = before(launch, gaps.finishedN, gaps.finishedUnit);
-  const material = before(finished, gaps.materialN, gaps.materialUnit);
+  const finished = gaps.fixedFinished || before(launch, gaps.finishedN, gaps.finishedUnit);
+  const material = gaps.fixedMaterial || before(finished, gaps.materialN, gaps.materialUnit);
   return { finished, material };
 };
 

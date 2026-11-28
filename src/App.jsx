@@ -19,7 +19,8 @@ import TemplateListDialog from './components/TemplateListDialog.jsx';
 import ImportConfirmDialog from './components/ImportConfirmDialog.jsx';
 import ApplyTemplateDialog from './components/ApplyTemplateDialog.jsx';
 import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTemplate.js';
-import { PRODUCT_TYPES } from './data/constants.js';
+import { PRODUCT_TYPES, setKinds } from './data/constants.js';
+import KindsDialog from './components/KindsDialog.jsx';
 
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
@@ -69,6 +70,8 @@ export default function App() {
 
 function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
   const [data, setData] = useState(initialData);
+  setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
+  const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
   const [selectedId, setSelectedId] = useState(() => data.products[0]?.id || null);
   const [scope, setScope] = useState('one'); // 'one' = 이 제품만, 'all' = 전체 제품
   const [vendor, setVendor] = useState('전체');
@@ -114,9 +117,9 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
     [visibleProducts]
   );
   const events = useMemo(() => {
-    const list = allEvents(visibleProducts);
+    const list = allEvents(visibleProducts).filter((e) => !hiddenKinds.has(e.kind));
     return vendor === '전체' ? list : list.filter((e) => e.vendor === vendor);
-  }, [visibleProducts, vendor]);
+  }, [visibleProducts, vendor, hiddenKinds]);
 
   // ---------- 데이터 바꾸기 도우미 ----------
   const updateProduct = (pid, fn) =>
@@ -380,6 +383,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
     lastBackupAt: data.lastBackupAt,
     daysSinceBackup,
     onTemplates: () => { setSettingsOpen(false); setDialog({ type: 'templates' }); },
+    onKinds: () => { setSettingsOpen(false); setDialog({ type: 'kinds' }); },
     onExport: doExport,
     onImportFile: pickImportFile,
     saveStatus,
@@ -410,6 +414,20 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
           onTypesChange={(productTypes) => setData((d) => ({ ...d, productTypes }))}
           onClose={() => setDialog(null)}
           onSave={(f) => saveProductInfo(product.id, f)}
+        />
+      )}
+      {dialog?.type === 'kinds' && (
+        <KindsDialog
+          kinds={data.kinds}
+          usage={products.reduce((u, p) => { p.materials.forEach((m) => m.steps.forEach((s) => { u[s.kind] = (u[s.kind] || 0) + 1; })); return u; }, {})}
+          onClose={() => setDialog(null)}
+          onSave={(kinds) => {
+            const before = data;
+            setData((d) => ({ ...d, kinds }));
+            setHiddenKinds((h) => new Set([...h].filter((k) => kinds.some((x) => x.id === k))));
+            setDialog(null);
+            showToast('작업 유형을 고쳤어요.', before);
+          }}
         />
       )}
       {dialog?.type === 'templates' && (
@@ -475,6 +493,9 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
               product={product}
               onBack={() => setDetailId(null)}
               onMove={(d) => askMove(detail.id, d)}
+              onChangeKind={(k) => updateProduct(product.id, (p) => ({
+                ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
+              }))}
               onAddMemo={(text) => addMemo(product.id, text, detail.id)}
               onEditMemo={(id, text) => editMemo(product.id, id, text)}
               onDeleteMemo={(id) => deleteMemo(product.id, id)}
@@ -515,6 +536,10 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
             setVendor={setVendor}
             vendorOptions={vendorOptions}
             products={visibleProducts}
+            hiddenKinds={hiddenKinds}
+            onToggleKind={(k) => setHiddenKinds((h) => { const n = new Set(h); n.has(k) ? n.delete(k) : n.add(k); return n; })}
+            onShowAllKinds={() => setHiddenKinds(new Set())}
+            onEditKinds={() => setDialog({ type: 'kinds' })}
             center={<MonthNav view={view} onPrev={headerProps.onPrev} onNext={headerProps.onNext} />}
             right={<button className="btn" onClick={headerProps.onToday}>오늘</button>}
           />

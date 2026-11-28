@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { KINDS, colorOf } from '../data/constants.js';
+import { KINDS, KIND_ORDER, colorOf } from '../data/constants.js';
 import { full } from '../engine/dates.js';
 import MemoComposer from './MemoComposer.jsx';
 import MemoItem from './MemoItem.jsx';
 
 // 칩을 누르면 왼쪽 패널이 이 화면으로 바뀌어요 (팝업 없음)
-export default function TaskDetail({ ev, product, onBack, onMove, onAddMemo, onEditMemo, onDeleteMemo }) {
+export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, onAddMemo, onEditMemo, onDeleteMemo }) {
   const [editingDate, setEditingDate] = useState(false);
   const [composing, setComposing] = useState(false);
   const [draftDate, setDraftDate] = useState(ev.date);
@@ -63,6 +63,17 @@ export default function TaskDetail({ ev, product, onBack, onMove, onAddMemo, onE
               </span>
             )}
           </dd>
+          {ev.editable && (
+            <>
+              <dt>작업 유형</dt>
+              <dd>
+                <select className="input sm" value={ev.kind} onChange={(e) => onChangeKind(e.target.value)} aria-label="작업 유형">
+                  {!KIND_ORDER.includes(ev.kind) && <option value={ev.kind}>미분류</option>}
+                  {KIND_ORDER.map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
+                </select>
+              </dd>
+            </>
+          )}
           {ev.vendor && (<><dt>업체</dt><dd>{ev.vendor}</dd></>)}
           <dt>필요 일정</dt><dd>{ev.rule}</dd>
         </dl>

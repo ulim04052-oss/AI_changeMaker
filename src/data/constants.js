@@ -1,16 +1,41 @@
 // 색과 이름표 같은 "고정 값"을 한 곳에 모아 둬요.
 
-// 작업 유형 색 ("이 제품만" 볼 때 칩 색)
-export const KINDS = {
-  meet: { name: '보고/회의', dot: '#C2577F', tint: '#F7E6EC', ink: '#6E2440' },
-  sample: { name: '샘플 요청', dot: '#5B83C4', tint: '#E4ECF7', ink: '#26406B' },
-  ct: { name: 'CT', dot: '#B8932A', tint: '#F6EFD6', ink: '#5C4610' },
-  data: { name: '데이터 아웃/입고', dot: '#C97A4A', tint: '#F6E8DE', ink: '#683414' },
-  mold: { name: '금형/발주', dot: '#3D4A7A', tint: '#E3E5EE', ink: '#262F55' },
-  launch: { name: '런칭', dot: '#1F1F1F', tint: '#EFEFEC', ink: '#1F1F1F' },
-};
+// 작업 유형(카테고리) 색 ("이 제품만" 볼 때 칩 색)
+// 목록은 설정 › 작업 유형 관리에서 바꿀 수 있고, 구글 시트 설정 탭에 저장돼요.
+// 고를 수 있는 색 (채도 낮은 톤)
+export const KIND_PALETTE = [
+  { dot: '#C2577F', tint: '#F7E6EC', ink: '#6E2440' },
+  { dot: '#5B83C4', tint: '#E4ECF7', ink: '#26406B' },
+  { dot: '#B8932A', tint: '#F6EFD6', ink: '#5C4610' },
+  { dot: '#C97A4A', tint: '#F6E8DE', ink: '#683414' },
+  { dot: '#3D4A7A', tint: '#E3E5EE', ink: '#262F55' },
+  { dot: '#4E8A5F', tint: '#E4EFE7', ink: '#24452E' },
+  { dot: '#7E6BB0', tint: '#ECE8F4', ink: '#3F3266' },
+  { dot: '#3F8A9A', tint: '#E1EEF1', ink: '#1F4952' },
+];
+export const DEFAULT_KINDS = [
+  { id: 'meet', name: '보고/회의', ...KIND_PALETTE[0] },
+  { id: 'sample', name: '샘플 요청', ...KIND_PALETTE[1] },
+  { id: 'ct', name: 'CT', ...KIND_PALETTE[2] },
+  { id: 'data', name: '데이터 아웃/입고', ...KIND_PALETTE[3] },
+];
+const LAUNCH_KIND = { name: '런칭', dot: '#1F1F1F', tint: '#EFEFEC', ink: '#1F1F1F' };
+export const UNKNOWN_KIND = { name: '미분류', dot: '#9A9A94', tint: '#EFEFEC', ink: '#3F3F3B' };
+
+// KINDS[id] → { name, dot, tint, ink }. 지워진 유형이면 '미분류'(회색)로 보여요.
+const registry = {};
+export const KINDS = new Proxy(registry, {
+  get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? UNKNOWN_KIND : undefined),
+});
 // 범례·선택 목록에 보이는 순서 (런칭은 사람이 고르는 유형이 아님)
-export const KIND_ORDER = ['meet', 'sample', 'ct', 'data', 'mold'];
+export const KIND_ORDER = [];
+export function setKinds(list) {
+  Object.keys(registry).forEach((k) => delete registry[k]);
+  registry.launch = LAUNCH_KIND;
+  (list || DEFAULT_KINDS).forEach((k) => { registry[k.id] = { name: k.name, dot: k.dot, tint: k.tint, ink: k.ink }; });
+  KIND_ORDER.splice(0, KIND_ORDER.length, ...(list || DEFAULT_KINDS).map((k) => k.id));
+}
+setKinds(DEFAULT_KINDS);
 
 // 제품 대표색 ("전체 제품" 볼 때 칩 색). 채도 낮은 톤.
 export const PRODUCT_COLORS = [

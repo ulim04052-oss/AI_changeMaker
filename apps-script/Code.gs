@@ -19,7 +19,14 @@ var TABS = {
 };
 
 // 작업 유형: 시트에는 사람이 읽기 쉬운 이름으로 저장해요.
-var KIND_NAMES = { meet: '보고/회의', sample: '샘플 요청', ct: 'CT', data: '데이터 아웃/입고', mold: '금형/발주', launch: '런칭' };
+// 작업 유형 목록은 화면에서 바꿀 수 있어요(설정 탭 'kinds'). 아직 없으면 아래 기본값을 써요.
+var DEFAULT_KIND_NAMES = { meet: '보고/회의', sample: '샘플 요청', ct: 'CT', data: '데이터 아웃/입고', mold: '금형/발주', launch: '런칭' };
+function kindNames_(kinds) {
+  var map = { launch: '런칭' };
+  if (!kinds || !kinds.length) return DEFAULT_KIND_NAMES;
+  kinds.forEach(function (k) { map[k.id] = k.name; });
+  return map;
+}
 
 // ---------- 웹앱 ----------
 function doGet() {
@@ -46,7 +53,8 @@ function getData() {
   var steps = readRows_('steps');
   var memos = readRows_('memos');
   var templates = readRows_('templates');
-  var kindByName = invert_(KIND_NAMES);
+  var savedKinds = parseJson_(getSetting_('kinds'), null);
+  var kindByName = invert_(kindNames_(savedKinds));
 
   var data = {
     products: products.map(function (r) {
@@ -77,6 +85,7 @@ function getData() {
     }),
     vendors: parseJson_(getSetting_('vendors'), []),
     productTypes: parseJson_(getSetting_('productTypes'), null),
+    kinds: savedKinds,
     lastBackupAt: getSetting_('lastBackupAt') || null,
   };
   return JSON.stringify({ revision: getRevision(), data: data });
@@ -96,6 +105,7 @@ function saveData(json, baseRevision) {
     }
     var d = JSON.parse(json);
     var P = [], M = [], S = [], N = [];
+    var KIND_NAMES = kindNames_(d.kinds);
     (d.products || []).forEach(function (p) {
       P.push([p.id, p.name, p.owner || '', p.type || '', p.maker || '', p.channel || '', p.launch, p.materialArrival, p.finishedArrival, p.color || '', JSON.stringify(p.gaps || {}), JSON.stringify(p.meetings || {})]);
       (p.materials || []).forEach(function (m) {
@@ -117,6 +127,7 @@ function saveData(json, baseRevision) {
     writeRows_('templates', T);
     setSetting_('vendors', JSON.stringify(d.vendors || []));
     setSetting_('productTypes', JSON.stringify(d.productTypes || []));
+    setSetting_('kinds', JSON.stringify(d.kinds || []));
     setSetting_('lastBackupAt', d.lastBackupAt || '');
     var next = String(Number(current || 0) + 1);
     setSetting_('revision', next);

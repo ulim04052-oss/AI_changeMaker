@@ -6,7 +6,7 @@
 //
 // 화면 코드는 어느 모드인지 몰라도 돼요. 이 파일만 바꾸면 저장 장소를 바꿀 수 있어요.
 import { createMockData, mockTemplates } from '../data/mockData.js';
-import { PRODUCT_TYPES } from '../data/constants.js';
+import { DEFAULT_KINDS, PRODUCT_TYPES } from '../data/constants.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -49,6 +49,7 @@ function normalize(data) {
     templates: d.templates && d.templates.length ? d.templates : clone(mockTemplates),
     vendors: d.vendors || [],
     productTypes: Array.isArray(d.productTypes) ? d.productTypes : [...PRODUCT_TYPES],
+    kinds: Array.isArray(d.kinds) && d.kinds.length ? d.kinds : clone(DEFAULT_KINDS),
     lastBackupAt: d.lastBackupAt || null,
   };
 }

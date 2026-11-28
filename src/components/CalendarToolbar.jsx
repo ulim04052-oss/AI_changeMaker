@@ -1,10 +1,8 @@
 import { KINDS, KIND_ORDER, colorOf } from '../data/constants.js';
 
-export default function CalendarToolbar({ scope, setScope, vendor, setVendor, vendorOptions, products, center, right }) {
+export default function CalendarToolbar({ scope, setScope, vendor, setVendor, vendorOptions, products, center, right, hiddenKinds, onToggleKind, onShowAllKinds, onEditKinds }) {
   const one = scope === 'one';
-  const legend = one
-    ? KIND_ORDER.map((k) => ({ key: k, name: KINDS[k].name, c: KINDS[k] }))
-    : products.map((p) => ({ key: p.id, name: p.name, c: colorOf(p.color) }));
+  const anyHidden = KIND_ORDER.some((k) => hiddenKinds.has(k));
   return (
     <>
       <div className="toolbar">
@@ -24,12 +22,37 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
         <div className="toolbar-center">{center}</div>
         <div className="toolbar-right">{right}</div>
       </div>
-      <div className="legend">
-        {legend.map((l) => (
-          <span key={l.key} className="legend-item" style={{ background: l.c.tint, color: l.c.ink }}>
-            <span className="dot sm" style={{ background: l.c.dot }} />{l.name}
-          </span>
-        ))}
+      {!one && (
+        <div className="legend">
+          {products.map((p) => {
+            const c = colorOf(p.color);
+            return (
+              <span key={p.id} className="legend-item" style={{ background: c.tint, color: c.ink }}>
+                <span className="dot sm" style={{ background: c.dot }} />{p.name}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      <div className="legend" role="group" aria-label="작업 유형 골라 보기">
+        {KIND_ORDER.map((k) => {
+          const c = KINDS[k];
+          const on = !hiddenKinds.has(k);
+          return (
+            <button
+              key={k} type="button" aria-pressed={on} title={on ? '누르면 숨겨요' : '누르면 보여요'}
+              className={'legend-item legend-toggle' + (on ? '' : ' off')}
+              style={one ? { background: c.tint, color: c.ink } : { background: '#F3F3F0', color: 'var(--ink-2)' }}
+              onClick={() => onToggleKind(k)}
+            >
+              <span className="check" aria-hidden="true">{on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}</span>
+              <span className="dot sm" style={{ background: c.dot }} />{c.name}
+            </button>
+          );
+        })}
+        <span className="grow" />
+        {anyHidden && <button type="button" className="btn sm" onClick={onShowAllKinds}>모두 보기</button>}
+        <button type="button" className="btn sm" onClick={onEditKinds}>유형 편집</button>
       </div>
     </>
   );

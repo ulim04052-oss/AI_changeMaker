@@ -23,7 +23,7 @@ export default function TemplateEditorDialog({ template, onClose, onSave }) {
 
   const addStep = () => {
     const last = t.steps[t.steps.length - 1];
-    set({ steps: [...t.steps, { name: `새 단계 ${t.steps.length + 1}`, kind: 'sample', base: last ? last.name : '부자재 입고', n: 1, unit: '주' }] });
+    set({ steps: [...t.steps, { name: `새 단계 ${t.steps.length + 1}`, kind: KIND_ORDER[0] || 'meet', base: last ? last.name : '부자재 입고', n: 1, unit: '주' }] });
   };
 
   return (
@@ -59,6 +59,7 @@ export default function TemplateEditorDialog({ template, onClose, onSave }) {
                   <label className="kind-select" style={{ '--dot': KINDS[s.kind].dot }}>
                     <span className="dot" />
                     <select value={s.kind} onChange={(e) => setStep(i, { kind: e.target.value })} aria-label="작업 유형">
+                      {!KIND_ORDER.includes(s.kind) && <option value={s.kind}>미분류</option>}
                       {KIND_ORDER.map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
                     </select>
                   </label>

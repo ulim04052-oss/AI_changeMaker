@@ -3,8 +3,8 @@ import { ruleText } from '../engine/dates.js';
 import { MEETINGS } from './constants.js';
 
 const gapRule = (g) => ({
-  finished: ruleText('런칭', g.finishedN, g.finishedUnit),
-  material: ruleText('완제품 입고', g.materialN, g.materialUnit),
+  finished: g.fixedFinished ? '직접 고른 날짜' : ruleText('런칭', g.finishedN, g.finishedUnit),
+  material: g.fixedMaterial ? '직접 고른 날짜' : ruleText('완제품 입고', g.materialN, g.materialUnit),
 });
 
 // 한 제품의 모든 일정(칩)을 한 줄 목록으로

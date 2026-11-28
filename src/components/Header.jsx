@@ -3,7 +3,7 @@ import { md } from '../engine/dates.js';
 
 export default function Header({
   onNew, settingsOpen, setSettingsOpen, saveStatus, onRetrySave, onReload,
-  lastBackupAt, daysSinceBackup, onTemplates, onExport, onImportFile,
+  lastBackupAt, daysSinceBackup, onTemplates, onKinds, onExport, onImportFile,
 }) {
   const fileRef = useRef(null);
   return (
@@ -19,6 +19,7 @@ export default function Header({
         {settingsOpen && (
           <div className="menu settings-menu" role="menu">
             <button role="menuitem" className="menu-item" onClick={onTemplates}>부자재 필요 일정 관리</button>
+            <button role="menuitem" className="menu-item" onClick={onKinds}>작업 유형 관리</button>
             <button role="menuitem" className="menu-item" disabled>업체 목록 <span className="soon">준비 중</span></button>
             <button role="menuitem" className="menu-item" disabled>보관한 제품 <span className="soon">준비 중</span></button>
             <div className="menu-sep" />

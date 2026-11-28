@@ -119,22 +119,33 @@ export default function ProductEditDialog({ product, templates, vendors, product
         </div>
         {arr && (
           <div className="col gap8">
-            <div className="arrival-row">
-              <span className="arrival-name">부자재 입고</span>
-              <b className="num">{mdw(arr.material)}</b>
-              {arr.material !== product.materialArrival && <span className="muted small">원래 {md(product.materialArrival)}</span>}
-            </div>
-            <div className="arrival-row">
-              <span className="arrival-name">완제품 입고</span>
-              <b className="num">{mdw(arr.finished)}</b>
-              {arr.finished !== product.finishedArrival && <span className="muted small">원래 {md(product.finishedArrival)}</span>}
-            </div>
+            {[
+              { key: 'fixedMaterial', name: '부자재 입고', date: arr.material, was: product.materialArrival },
+              { key: 'fixedFinished', name: '완제품 입고', date: arr.finished, was: product.finishedArrival },
+            ].map((r) => (
+              <div key={r.key} className="arrival-row">
+                <span className="arrival-name">{r.name}</span>
+                <input
+                  type="date" className="input sm" value={r.date} aria-label={`${r.name} 날짜`}
+                  onChange={(e) => e.target.value && setGap({ [r.key]: e.target.value })}
+                />
+                {f.gaps[r.key] ? (
+                  <>
+                    <span className="tag">직접 고름</span>
+                    <button type="button" className="btn sm" onClick={() => setGap({ [r.key]: '' })}>런칭일 기준으로 되돌리기</button>
+                  </>
+                ) : (
+                  <span className="muted small">런칭일 기준 자동</span>
+                )}
+                {r.date !== r.was && <span className="muted small">원래 {md(r.was)}</span>}
+              </div>
+            ))}
           </div>
         )}
 
         {datesChanged && stepCount > 0 && (
           <fieldset className="choice-box">
-            <legend>런칭일이 바뀌었어요. 부자재 일정 {stepCount}개는 어떻게 할까요?</legend>
+            <legend>{f.launch !== product.launch ? '런칭일' : '입고일'}이 바뀌었어요. 부자재 일정 {stepCount}개는 어떻게 할까요?</legend>
             <label className="row gap8">
               <input type="radio" name="reschedule" checked={f.reschedule === 'arrivals'} onChange={() => set({ reschedule: 'arrivals' })} />
               <span>입고일만 다시 계산하고, 부자재 일정은 그대로 두기</span>

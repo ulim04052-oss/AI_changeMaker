@@ -310,3 +310,15 @@ select.input { padding-right: 28px; }
 .gap-box .gap-name { width: 76px; font-weight: 700; }
 .mat-row > .mat-note { grid-column: 1 / -1; margin-top: -4px; padding-left: 4px; }
 .mat-row > .mat-note.warn { color: var(--ask-ink); }
+.kind-row { flex-wrap: wrap; }
+.kind-row .kind-sample { min-width: 120px; white-space: nowrap; }
+.kind-row .input.grow { flex: 1 1 140px; }
+.swatch.sm { width: 22px; height: 22px; }
+.swatch.sm.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.kind-use { width: 100%; padding-left: 2px; }
+.legend-toggle { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 12px; }
+.legend-toggle .check { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; }
+.legend-toggle.off { background: transparent !important; color: #9a9a94 !important; border-color: var(--line); text-decoration: line-through; }
+.legend-toggle.off .dot { opacity: .35; }
+.legend-sep { width: 1px; height: 18px; background: var(--line); }
+.legend .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }

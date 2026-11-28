@@ -18,8 +18,8 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
   const rows = cur
     ? [
         ...cur.steps.map((s) => ({ ...s, open: s.id })),
-        { id: 'mat', name: '부자재 입고', kind: 'data', date: product.materialArrival, auto: true, open: `${product.id}:mat` },
-        { id: 'fin', name: '완제품 입고', kind: 'data', date: product.finishedArrival, auto: true, open: `${product.id}:fin` },
+        { id: 'mat', name: '부자재 입고', kind: 'data', date: product.materialArrival, auto: !product.gaps?.fixedMaterial, open: `${product.id}:mat` },
+        { id: 'fin', name: '완제품 입고', kind: 'data', date: product.finishedArrival, auto: !product.gaps?.fixedFinished, open: `${product.id}:fin` },
         { id: 'launch', name: '런칭', kind: 'launch', date: product.launch, bold: true, open: `${product.id}:launch` },
       ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     : [];
@@ -65,8 +65,8 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
           {MEETINGS.filter((n) => product.meetings?.[n]).map((n) => (
             <Fragment key={n}><dt>{n}</dt><dd>{full(product.meetings[n])}</dd></Fragment>
           ))}
-          <dt>부자재 입고</dt><dd>{full(product.materialArrival)} <span className="muted small">자동 · 공통</span></dd>
-          <dt>완제품 입고</dt><dd>{full(product.finishedArrival)} <span className="muted small">자동 계산</span></dd>
+          <dt>부자재 입고</dt><dd>{full(product.materialArrival)} <span className="muted small">{product.gaps?.fixedMaterial ? '직접 고름 · 공통' : '자동 · 공통'}</span></dd>
+          <dt>완제품 입고</dt><dd>{full(product.finishedArrival)} <span className="muted small">{product.gaps?.fixedFinished ? '직접 고름' : '자동 계산'}</span></dd>
         </dl>
         <div className="sep" />
         <h3 className="card-title">부자재 · 업체</h3>
