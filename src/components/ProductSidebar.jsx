@@ -5,8 +5,9 @@ import { productEvents } from '../data/selectors.js';
 import { brandOf } from '../data/people.js';
 import MemoComposer from './MemoComposer.jsx';
 import MemoItem from './MemoItem.jsx';
+import { ReadOnlyNote } from './TaskDetail.jsx';
 
-export default function ProductSidebar({ product, products, onSelect, onNewProduct, onOpenStep, onAddMemo, onEditMemo, onDeleteMemo, onEditProduct }) {
+export default function ProductSidebar({ product, products, onSelect, onNewProduct, onOpenStep, onAddMemo, onEditMemo, onDeleteMemo, onEditProduct, readOnly }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const [composing, setComposing] = useState(false);
@@ -55,8 +56,9 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
       <section className="card">
         <div className="row">
           <h3 className="card-title grow">제품 정보</h3>
-          <button type="button" className="btn sm ghost" onClick={onEditProduct}>수정</button>
+          {!readOnly && <button type="button" className="btn sm ghost" onClick={onEditProduct}>수정</button>}
         </div>
+        {readOnly && <ReadOnlyNote product={product} />}
         <dl className="info-grid bold-labels">
           <dt>담당</dt><dd>{product.owner || <span className="muted">미정</span>}</dd>
           {brandOf(product) && (<><dt>브랜드</dt><dd>{brandOf(product)}</dd></>)}
@@ -108,7 +110,7 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
         {product.memos.map((m) => {
           const linked = m.stepId ? byId[m.stepId] : null;
           return (
-            <MemoItem key={m.id} memo={m} onEdit={onEditMemo} onDelete={onDeleteMemo}>
+            <MemoItem key={m.id} memo={m} onEdit={onEditMemo} onDelete={onDeleteMemo} readOnly={readOnly}>
               {linked ? (
                 <button
                   className="link-tag"
@@ -124,7 +126,7 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
             </MemoItem>
           );
         })}
-        {composing ? (
+        {readOnly ? null : composing ? (
           <MemoComposer
             steps={events}
             onCancel={() => setComposing(false)}

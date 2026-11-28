@@ -22,7 +22,7 @@ import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTe
 import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import { findMe } from './data/people.js';
+import { findMe, canEditProduct } from './data/people.js';
 import { registerUser, saveUsers } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
 
@@ -80,6 +80,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   const [data, setData] = useState(initialData);
   setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
   const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
+  const [hiddenProducts, setHiddenProducts] = useState(() => new Set()); // '전체 제품'에서 숨긴 제품
   const [selectedId, setSelectedId] = useState(() => data.products[0]?.id || null);
   const [scope, setScope] = useState('one'); // 'one' = 이 제품만, 'all' = 전체 제품
   const [vendor, setVendor] = useState('전체');
@@ -107,6 +108,13 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   const me = findMe(data.users || [], data.me);
   const product = products.find((p) => p.id === selectedId) || products[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
+  // 다른 사람 제품은 보기만 (담당자 · 관리자만 고칠 수 있어요)
+  const canEdit = (pid) => canEditProduct(products.find((p) => p.id === pid), me);
+  const guard = (pid) => {
+    if (canEdit(pid)) return true;
+    showToast('이 제품은 담당자만 고칠 수 있어요. 보기만 가능해요.');
+    return false;
+  };
 
   // Esc: 열린 창 → 설정 메뉴 → 작업 상세 순서로 닫기
   useEffect(() => {
@@ -126,9 +134,9 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     [visibleProducts]
   );
   const events = useMemo(() => {
-    const list = allEvents(visibleProducts).filter((e) => !hiddenKinds.has(e.kind));
+    const list = allEvents(visibleProducts).filter((e) => !hiddenKinds.has(e.kind) && (scope === 'one' || !hiddenProducts.has(e.productId)));
     return vendor === '전체' ? list : list.filter((e) => e.vendor === vendor);
-  }, [visibleProducts, vendor, hiddenKinds]);
+  }, [visibleProducts, vendor, hiddenKinds, hiddenProducts, scope]);
 
   // ---------- 데이터 바꾸기 도우미 ----------
   const updateProduct = (pid, fn) =>
@@ -151,6 +159,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   const askMove = (stepId, newDate) => {
     const ev = findEvent(products, stepId);
     if (!ev || newDate === ev.date) return;
+    if (!guard(ev.productId)) return;
     if (isOffDay(newDate)) {
       setBanner({ type: 'offday', stepId, newDate, prev: prevWorkday(newDate) });
       return;
@@ -210,7 +219,9 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   };
 
   // ---------- 완료 체크 (시트 '일정' 탭의 '완료' 칸에 저장돼 모두에게 보여요) ----------
-  const toggleDone = (stepId) =>
+  const toggleDone = (stepId) => {
+    const ev = findEvent(products, stepId);
+    if (ev && !guard(ev.productId)) return;
     setData((d) => ({
       ...d,
       products: d.products.map((p) => ({
@@ -220,14 +231,16 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           : m)),
       })),
     }));
+  };
 
   // ---------- 메모 ----------
   const addMemo = (pid, text, stepId) =>
-    updateProduct(pid, (p) => ({ ...p, memos: [...p.memos, { id: uid('m'), text, stepId: stepId || null }] }));
+    guard(pid) && updateProduct(pid, (p) => ({ ...p, memos: [...p.memos, { id: uid('m'), text, stepId: stepId || null }] }));
 
   const editMemo = (pid, id, text) =>
-    updateProduct(pid, (p) => ({ ...p, memos: p.memos.map((m) => (m.id === id ? { ...m, text } : m)) }));
+    guard(pid) && updateProduct(pid, (p) => ({ ...p, memos: p.memos.map((m) => (m.id === id ? { ...m, text } : m)) }));
   const deleteMemo = (pid, id) => {
+    if (!guard(pid)) return;
     const before = data;
     updateProduct(pid, (p) => ({ ...p, memos: p.memos.filter((m) => m.id !== id) }));
     showToast('메모를 지웠어요.', before);
@@ -268,6 +281,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 
   // ---------- 제품 정보 수정 ----------
   const saveProductInfo = (pid, form) => {
+    if (!guard(pid)) return;
     const before = data;
     const old = products.find((p) => p.id === pid);
     const arr = arrivals(form.launch, form.gaps);
@@ -319,7 +333,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       const exists = d.templates.some((t) => t.id === tpl.id);
       return { ...d, templates: exists ? d.templates.map((t) => (t.id === tpl.id ? tpl : t)) : [...d.templates, tpl] };
     });
-    const candidates = applyCandidates(products, tpl, isNew);
+    const candidates = applyCandidates(products.filter((p) => canEdit(p.id)), tpl, isNew);
     if (candidates.length) {
       setDialog({ type: 'applyTemplate', template: tpl, isNew, returnTo });
       return;
@@ -446,6 +460,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
         <TeamDialog
           users={data.users || []}
           meEmail={data.me || ''}
+          isAdmin={!!me?.admin}
           onClose={() => setDialog(null)}
           onSave={async (list) => {
             const users = await saveUsers(list);
@@ -489,7 +504,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       {dialog?.type === 'applyTemplate' && (
         <ApplyTemplateDialog
           template={dialog.template}
-          candidates={applyCandidates(products, dialog.template, dialog.isNew)}
+          candidates={applyCandidates(products.filter((p) => canEdit(p.id)), dialog.template, dialog.isNew)}
           isNew={dialog.isNew}
           onSkip={() => { setDialog(dialog.returnTo || null); showToast(`"${dialog.template.name}" 필요 일정을 저장했어요. 새로 만드는 제품부터 적용돼요.`); }}
           onApply={(ids) => applyTemplate(dialog.template, ids, dialog.returnTo)}
@@ -535,6 +550,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onOpenProduct={(p, date) => openFromDash({ productId: p.id, date: date || todayIso() })}
           onOpenEvent={(e) => openFromDash({ productId: e.productId, date: e.date, eventId: e.id })}
           onToggleDone={toggleDone}
+          canEdit={canEdit}
           onTeam={() => setDialog({ type: 'team' })}
           onRegister={async (name, team) => {
             const users = await registerUser(data.users || [], data.me || '', name, team);
@@ -580,7 +596,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               onOffdayPrev={() => proposeMove(banner.stepId, banner.prev)}
               onCancelAsk={() => setBanner(null)}
               onToggleDone={() => toggleDone(detail.id)}
-              onChangeKind={(k) => updateProduct(product.id, (p) => ({
+              readOnly={!canEdit(product.id)}
+              onChangeKind={(k) => guard(product.id) && updateProduct(product.id, (p) => ({
                 ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
               }))}
               onAddMemo={(text) => addMemo(product.id, text, detail.id)}
@@ -593,6 +610,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               products={products}
               onSelect={(id) => { setSelectedId(id); setDetailId(null); setVendor('전체'); }}
               onNewProduct={() => setDialog({ type: 'new' })}
+              readOnly={!canEdit(product.id)}
               onEditProduct={() => setDialog({ type: 'editProduct' })}
               onOpenStep={(id) => { const ev = findEvent(products, id); if (ev) openDetail(ev); }}
               onAddMemo={(text, stepId) => addMemo(product.id, text, stepId)}
@@ -628,6 +646,9 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             onToggleKind={(k) => setHiddenKinds((h) => { const n = new Set(h); n.has(k) ? n.delete(k) : n.add(k); return n; })}
             onShowAllKinds={() => setHiddenKinds(new Set())}
             onEditKinds={() => setDialog({ type: 'kinds' })}
+            hiddenProducts={hiddenProducts}
+            onToggleProduct={(id) => setHiddenProducts((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; })}
+            onShowAllProducts={() => setHiddenProducts(new Set())}
             center={<MonthNav view={view} onPrev={headerProps.onPrev} onNext={headerProps.onNext} />}
             right={<button className="btn" onClick={headerProps.onToday}>오늘</button>}
           />

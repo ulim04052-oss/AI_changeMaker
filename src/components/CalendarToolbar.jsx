@@ -1,6 +1,6 @@
 import { KINDS, KIND_ORDER, colorOf } from '../data/constants.js';
 
-export default function CalendarToolbar({ scope, setScope, vendor, setVendor, vendorOptions, products, center, right, hiddenKinds, onToggleKind, onShowAllKinds, onEditKinds }) {
+export default function CalendarToolbar({ scope, setScope, vendor, setVendor, vendorOptions, products, center, right, hiddenKinds, onToggleKind, onShowAllKinds, onEditKinds, hiddenProducts, onToggleProduct, onShowAllProducts }) {
   const one = scope === 'one';
   const anyHidden = KIND_ORDER.some((k) => hiddenKinds.has(k));
   return (
@@ -23,15 +23,24 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
         <div className="toolbar-right">{right}</div>
       </div>
       {!one && (
-        <div className="legend">
+        <div className="legend" role="group" aria-label="제품 골라 보기">
           {products.map((p) => {
             const c = colorOf(p.color);
+            const on = !hiddenProducts.has(p.id);
             return (
-              <span key={p.id} className="legend-item" style={{ background: c.tint, color: c.ink }}>
+              <button
+                key={p.id} type="button" aria-pressed={on} title={on ? '누르면 숨겨요' : '누르면 보여요'}
+                className={'legend-item legend-toggle' + (on ? '' : ' off')}
+                style={{ background: c.tint, color: c.ink }}
+                onClick={() => onToggleProduct(p.id)}
+              >
+                <Check on={on} />
                 <span className="dot sm" style={{ background: c.dot }} />{p.name}
-              </span>
+              </button>
             );
           })}
+          <span className="grow" />
+          {products.some((p) => hiddenProducts.has(p.id)) && <button type="button" className="btn sm" onClick={onShowAllProducts}>모두 보기</button>}
         </div>
       )}
       <div className="legend" role="group" aria-label="작업 유형 골라 보기">
@@ -45,7 +54,7 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
               style={one ? { background: c.tint, color: c.ink } : { background: '#F3F3F0', color: 'var(--ink-2)' }}
               onClick={() => onToggleKind(k)}
             >
-              <span className="check" aria-hidden="true">{on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}</span>
+              <Check on={on} />
               <span className="dot sm" style={{ background: c.dot }} />{c.name}
             </button>
           );
@@ -55,5 +64,11 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
         <button type="button" className="btn sm" onClick={onEditKinds}>유형 편집</button>
       </div>
     </>
+  );
+}
+
+function Check({ on }) {
+  return (
+    <span className="check" aria-hidden="true">{on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}</span>
   );
 }

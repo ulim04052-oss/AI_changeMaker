@@ -111,7 +111,7 @@ export const createMockData = () => ({
 // 미리보기용 팀원 (실제 웹앱에서는 구글 시트 '사용자' 탭에서 읽어요)
 export const MOCK_ME = 'name@company.co.kr';
 export const mockUsers = [
-  { name: '배유림', team: '뉴비즈디자인팀', email: MOCK_ME },
+  { name: '배유림', team: '뉴비즈디자인팀', email: MOCK_ME, admin: true },
   { name: '김팀원', team: '뉴비즈디자인팀', email: 'member@company.co.kr' },
   { name: '박다른', team: '마케팅팀', email: 'other@company.co.kr' },
 ];

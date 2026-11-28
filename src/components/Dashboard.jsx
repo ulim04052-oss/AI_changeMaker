@@ -12,7 +12,7 @@ const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
 // 첫 화면: 나의/팀의 제품 일정 한눈에 보기
 export default function Dashboard({
   products, users, meEmail, me, today, initialView, saveStatus, onRetrySave, onReload,
-  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam,
+  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam, canEdit = () => true,
 }) {
   const [scope, setScope] = useState('mine');
   const [filter, setFilter] = useState(null); // 팀 보기 안에서: { kind: 'member' | 'brand', name }
@@ -244,7 +244,7 @@ export default function Dashboard({
               right={<span className="strong small">{today.replaceAll('-', '.')} ({weekday(today)})</span>} />
             {open.today && todayList.length === 0 && <div className="muted small">오늘은 할 일이 없어요.</div>}
             {open.today && todayList.map((e) => (
-              <TaskRow key={e.id} e={e} p={pById[e.productId]} sub={shortName(pById[e.productId].name) + who(pById[e.productId])}
+              <TaskRow key={e.id} e={e} p={pById[e.productId]} locked={!canEdit(e.productId)} sub={shortName(pById[e.productId].name) + who(pById[e.productId])}
                 onToggle={() => onToggleDone(e.id)} onOpen={() => onOpenEvent(e)} />
             ))}
           </section>
@@ -310,11 +310,11 @@ function Fold({ title, open, onToggle, right }) {
   );
 }
 
-function TaskRow({ e, p, sub, onToggle, onOpen }) {
+function TaskRow({ e, p, sub, onToggle, onOpen, locked }) {
   return (
     <div className="dash-task">
       {e.editable ? (
-        <input type="checkbox" checked={!!e.done} onChange={onToggle} aria-label={`${e.label} 완료`} />
+        <input type="checkbox" checked={!!e.done} onChange={onToggle} disabled={locked} aria-label={`${e.label} 완료`} title={locked ? '담당자만 완료 체크할 수 있어요' : ''} />
       ) : <span className="dot" style={{ background: colorOf(p.color).dot, margin: '4px 4px 0' }} />}
       <button className="dash-task-text" onClick={onOpen}>
         <span className={'strong' + (e.done ? ' done-text' : '')}>{e.label}</span>

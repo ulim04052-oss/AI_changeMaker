@@ -16,7 +16,7 @@ var TABS = {
   memos: { name: '이슈 메모', headers: ['id', '제품 id', '연결 일정 id', '내용', '제품명(참고)'] },
   templates: { name: '필요 일정', headers: ['id', '이름', '부자재 종류', '단계(JSON)'] },
   settings: { name: '설정', headers: ['항목', '값'] },
-  users: { name: '사용자', headers: ['이름', '팀', '이메일'] },
+  users: { name: '사용자', headers: ['이름', '팀', '이메일', '권한'] },
 };
 
 // 작업 유형: 시트에는 사람이 읽기 쉬운 이름으로 저장해요.
@@ -106,6 +106,19 @@ function saveData(json, baseRevision) {
       return { conflict: true, revision: current };
     }
     var d = JSON.parse(json);
+    // 다른 사람 제품은 담당자(또는 관리자)만 고칠 수 있어요. 아니면 시트에 있던 그대로 둬요.
+    var me = currentUser_();
+    if (!me.admin) {
+      var old = JSON.parse(getData()).data.products;
+      var locked = {};
+      old.forEach(function (p) { if (!canEditProduct_(p, me)) locked[p.id] = p; });
+      var seen = {};
+      d.products = (d.products || []).map(function (p) {
+        seen[p.id] = true;
+        return locked[p.id] || p;
+      });
+      Object.keys(locked).forEach(function (id) { if (!seen[id]) d.products.push(locked[id]); });
+    }
     var P = [], M = [], S = [], N = [];
     var KIND_NAMES = kindNames_(d.kinds);
     (d.products || []).forEach(function (p) {
@@ -212,10 +225,36 @@ function myEmail_() {
   try { return Session.getActiveUser().getEmail() || ''; } catch (e) { return ''; }
 }
 
+// 웹앱을 배포한 사람(실행 계정)은 늘 관리자예요.
+function deployerEmail_() {
+  try { return Session.getEffectiveUser().getEmail() || ''; } catch (e) { return ''; }
+}
+
 function readUsers_() {
+  var boss = deployerEmail_().toLowerCase();
   return readRows_('users').map(function (r) {
-    return { name: String(r[0]).trim(), team: String(r[1]).trim(), email: String(r[2]).trim() };
+    var email = String(r[2]).trim();
+    return {
+      name: String(r[0]).trim(), team: String(r[1]).trim(), email: email,
+      admin: String(r[3]).trim() === '관리자' || (!!email && email.toLowerCase() === boss),
+    };
   });
+}
+
+// 지금 로그인한 사람 (등록 안 했으면 이메일만)
+function currentUser_() {
+  var email = myEmail_().toLowerCase();
+  var me = null;
+  readUsers_().forEach(function (u) { if (email && u.email.toLowerCase() === email) me = u; });
+  if (!me) me = { name: '', team: '', email: email, admin: !!email && email === deployerEmail_().toLowerCase() };
+  return me;
+}
+
+// 담당자가 있고 내 이름이 없으면 (관리자 빼고) 못 고쳐요. 화면 canEditProduct와 같은 규칙.
+function canEditProduct_(p, me) {
+  var owners = String(p.owner || '').split(/[,\/]/).map(function (x) { return x.trim(); }).filter(String);
+  if (!owners.length || me.admin) return true;
+  return !!me.name && owners.indexOf(me.name) >= 0;
 }
 
 // 대시보드에서 "내 정보 등록/수정"을 누르면 불려요. 로그인한 계정의 줄을 고치거나 새로 넣어요.
@@ -245,8 +284,18 @@ function saveUsers(json) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    // '권한'은 관리자만 바꿀 수 있어요. 관리자가 아니면 원래 적힌 값을 그대로 둬요.
+    var me = currentUser_();
+    var oldRole = {};
+    readRows_('users').forEach(function (r) {
+      oldRole['e:' + String(r[2]).trim().toLowerCase()] = String(r[3]).trim();
+      oldRole['n:' + String(r[0]).trim()] = String(r[3]).trim();
+    });
     writeRows_('users', list.filter(function (u) { return u && String(u.name || '').trim(); }).map(function (u) {
-      return [String(u.name).trim(), String(u.team || '').trim(), String(u.email || '').trim()];
+      var email = String(u.email || '').trim();
+      var role = me.admin ? (u.admin ? '관리자' : '')
+        : (email ? oldRole['e:' + email.toLowerCase()] : oldRole['n:' + String(u.name).trim()]) || '';
+      return [String(u.name).trim(), String(u.team || '').trim(), email, role];
     }));
   } finally {
     lock.releaseLock();

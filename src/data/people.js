@@ -30,3 +30,13 @@ export function teamMembers(users, me) {
   const list = users.filter((u) => u.team && u.team === me.team);
   return list.some((u) => u.name === me.name) ? list : [me, ...list];
 }
+
+// 고칠 수 있는 제품인지: 담당자에 내 이름이 있거나, 내가 관리자이거나, 담당자가 아직 없을 때
+// (관리자 = 웹앱을 배포한 사람 + 시트 '사용자' 탭 '권한' 칸에 '관리자'라고 적힌 사람)
+export function canEditProduct(p, me) {
+  if (!p) return false;
+  const owners = ownersOf(p);
+  if (owners.length === 0) return true;
+  if (!me) return false;
+  return !!me.admin || owners.includes(me.name);
+}

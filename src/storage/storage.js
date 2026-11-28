@@ -77,8 +77,9 @@ export async function saveUsers(list) {
 // 로그인한 계정의 이름 · 팀 등록/수정 → 새 사용자 목록
 export async function registerUser(users, me, name, team) {
   if (storageMode() === 'demo') {
-    const rest = users.filter((u) => u.email.toLowerCase() !== me.toLowerCase());
-    return [...rest, { name, team, email: me }];
+    const old = users.find((u) => u.email.toLowerCase() === me.toLowerCase());
+    const rest = users.filter((u) => u !== old);
+    return [...rest, { name, team, email: me, admin: !!old?.admin }];
   }
   return JSON.parse(await call('registerUser', name, team));
 }
