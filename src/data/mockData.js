@@ -35,6 +35,8 @@ export const mockProducts = [
       {
         id: 'p1-tube', templateId: 'tpl-tube', name: '튜브', vendor: 'KBI', templateName: '튜브 필요 일정 · 양산 7주',
         steps: [
+          { id: 's0a', name: '튜브 사양 검토', kind: 'meet', date: '2026-11-20', rule: '직접 추가한 일정', changes: [], done: true },
+          { id: 's0b', name: '용기 회람', kind: 'meet', date: '2026-11-24', rule: '직접 추가한 일정', changes: [] },
           { id: 's1', name: '개발회의', kind: 'meet', date: '2026-12-01', rule: '시안 확정 보고 1영업일 전', changes: [] },
           { id: 's2', name: '시안 확정 보고', kind: 'meet', date: '2026-12-02', rule: 'CT 6영업일 전', changes: [] },
           { id: 's3', name: 'CT', kind: 'ct', date: '2026-12-10', rule: '데이터 아웃 1영업일 전', changes: ['12/8 → 12/10, KBI 요청'] },
@@ -65,7 +67,7 @@ export const mockProducts = [
     ],
   },
   {
-    id: 'p2', name: '핸드크림 40ml', type: '튜브형 핸드크림', channel: '올리브영', maker: '코스맥스 / 화이트코스팜', color: 'purple', owner: '배유림',
+    id: 'p2', name: '핸드크림 40ml', type: '튜브형 핸드크림', channel: '올리브영', maker: '코스맥스 / 화이트코스팜', color: 'purple', owner: '배유림, 김팀원',
     launch: '2027-04-01', finishedArrival: '2027-02-26', materialArrival: '2027-02-12', gaps: DEFAULT_GAPS,
     materials: [
       {
@@ -83,7 +85,7 @@ export const mockProducts = [
     memos: [{ id: 'm3', text: '40ml 튜브 원단은 10ml와 같은 날 발주 검토', stepId: null }],
   },
   {
-    id: 'p3', name: '세니타이저 100ml', type: '세니타이저', channel: '올리브영', maker: '화이트코스팜', color: 'teal', owner: '배유림',
+    id: 'p3', name: '세니타이저 100ml', type: '세니타이저', channel: '올리브영', maker: '화이트코스팜', color: 'teal', owner: '김팀원',
     launch: '2027-04-15', finishedArrival: '2027-03-15', materialArrival: '2027-02-26', gaps: DEFAULT_GAPS,
     materials: [
       {
@@ -105,3 +107,11 @@ export const createMockData = () => ({
   vendors: mockVendors,
   lastBackupAt: '2026-11-20',
 });
+
+// 미리보기용 팀원 (실제 웹앱에서는 구글 시트 '사용자' 탭에서 읽어요)
+export const MOCK_ME = 'name@company.co.kr';
+export const mockUsers = [
+  { name: '배유림', team: '뉴비즈디자인팀', email: MOCK_ME },
+  { name: '김팀원', team: '뉴비즈디자인팀', email: 'member@company.co.kr' },
+  { name: '박다른', team: '마케팅팀', email: 'other@company.co.kr' },
+];

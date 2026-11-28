@@ -45,13 +45,14 @@ export default function MonthCalendar({ view, events, scope, products, activeId,
                     return (
                       <button
                         key={e.id}
-                        className={'chip' + (e.id === activeId ? ' active' : '') + (e.kind === 'launch' ? ' launch' : '')}
+                        className={'chip' + (e.id === activeId ? ' active' : '') + (e.kind === 'launch' ? ' launch' : '') + (e.done ? ' done' : '')}
                         style={{ background: c.tint, color: c.ink, '--ink': c.ink }}
                         onClick={() => onPick(e)}
                         title={`${e.label} · ${p.name}`}
                       >
                         <span className="chip-top">
-                          {one && <span className="dot sm" style={{ background: KINDS[e.kind].dot }} />}
+                          {e.done ? <span className="chip-done" aria-label="완료"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></span>
+                            : one && <span className="dot sm" style={{ background: KINDS[e.kind].dot }} />}
                           <span className="chip-label">{e.label}</span>
                           {e.memoCount > 0 && (
                             <span className="chip-bubble" style={{ background: c.ink }} aria-label={`메모 ${e.memoCount}개`}>

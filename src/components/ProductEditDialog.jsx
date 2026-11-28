@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
+import OwnerPicker from './OwnerPicker.jsx';
 import { CHANNELS, MEETINGS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
 import { arrivals, md, mdw, workdayDiff } from '../engine/dates.js';
 
 // 제품 정보 칸을 누르면 뜨는 수정 창 (새 제품 추가와 같은 모양)
-export default function ProductEditDialog({ product, templates, vendors, productTypes, onTypesChange, onClose, onSave }) {
+export default function ProductEditDialog({ product, templates, vendors, productTypes, onTypesChange, users = [], onClose, onSave }) {
   const [f, setF] = useState(() => ({
     name: product.name,
     type: product.type,
@@ -46,9 +47,8 @@ export default function ProductEditDialog({ product, templates, vendors, product
         <div className="form-grid">
           <label htmlFor="pe-name">제품명</label>
           <input id="pe-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} autoFocus />
-
-          <label htmlFor="pe-owner">담당</label>
-          <input id="pe-owner" className="input" value={f.owner} onChange={(e) => set({ owner: e.target.value })} placeholder="예: 배유림" />
+          <span>담당</span>
+          <OwnerPicker value={f.owner} users={users} onChange={(owner) => set({ owner })} />
 
           <span>제품 유형</span>
           <TypePicker types={productTypes} value={f.type} onChange={(type) => set({ type })} onTypesChange={onTypesChange} />

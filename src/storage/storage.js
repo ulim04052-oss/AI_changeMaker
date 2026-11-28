@@ -5,7 +5,7 @@
 //  - 'demo'  : 그 밖(개발 서버, 미리보기 링크) → 예시 데이터만, 새로고침하면 처음으로
 //
 // 화면 코드는 어느 모드인지 몰라도 돼요. 이 파일만 바꾸면 저장 장소를 바꿀 수 있어요.
-import { createMockData, mockTemplates } from '../data/mockData.js';
+import { createMockData, mockTemplates, mockUsers, MOCK_ME } from '../data/mockData.js';
 import { DEFAULT_KINDS, PRODUCT_TYPES } from '../data/constants.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -58,14 +58,23 @@ export async function loadAll() {
   if (storageMode() === 'demo') {
     // 주소 끝에 ?empty 를 붙이면 "제품이 하나도 없는 첫 화면"을 볼 수 있어요.
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('empty')) {
-      return normalize({ ...clone(createMockData()), products: [] });
+      return { ...normalize({ ...clone(createMockData()), products: [] }), users: clone(mockUsers), me: MOCK_ME };
     }
-    return normalize(clone(createMockData()));
+    return { ...normalize(clone(createMockData())), users: clone(mockUsers), me: MOCK_ME };
   }
   const res = JSON.parse(await call('getData'));
   revision = res.revision;
   setStatus('saved');
-  return normalize(res.data);
+  return { ...normalize(res.data), users: res.users || [], me: res.me || '' };
+}
+
+// 로그인한 계정의 이름 · 팀 등록/수정 → 새 사용자 목록
+export async function registerUser(users, me, name, team) {
+  if (storageMode() === 'demo') {
+    const rest = users.filter((u) => u.email.toLowerCase() !== me.toLowerCase());
+    return [...rest, { name, team, email: me }];
+  }
+  return JSON.parse(await call('registerUser', name, team));
 }
 
 // 팀원이 그사이 바꿨는지 확인 (창으로 돌아올 때 씀)

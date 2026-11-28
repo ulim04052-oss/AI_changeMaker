@@ -5,7 +5,7 @@ import MemoComposer from './MemoComposer.jsx';
 import MemoItem from './MemoItem.jsx';
 
 // 칩을 누르면 왼쪽 패널이 이 화면으로 바뀌어요 (팝업 없음)
-export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, ask, onPushAll, onPushOne, onOffdayKeep, onOffdayPrev, onCancelAsk, onAddMemo, onEditMemo, onDeleteMemo }) {
+export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, onToggleDone, ask, onPushAll, onPushOne, onOffdayKeep, onOffdayPrev, onCancelAsk, onAddMemo, onEditMemo, onDeleteMemo }) {
   const [editingDate, setEditingDate] = useState(false);
   const [composing, setComposing] = useState(false);
   const [draftDate, setDraftDate] = useState(ev.date);
@@ -29,7 +29,13 @@ export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, 
         <span className="kind-badge" style={{ background: kind.tint, color: kind.ink }}>
           <span className="dot" style={{ background: kind.dot }} />{kind.name}
         </span>
-        <h2 className="detail-title">{ev.label}</h2>
+        <h2 className={'detail-title' + (ev.done ? ' done-text' : '')}>{ev.label}</h2>
+        {ev.editable && (
+          <label className={'done-toggle' + (ev.done ? ' on' : '')}>
+            <input type="checkbox" checked={!!ev.done} onChange={onToggleDone} />
+            <span>{ev.done ? '완료했어요' : '완료 체크'}</span>
+          </label>
+        )}
         <div className="muted">{product.name}</div>
         <dl className="info-grid">
           <dt>날짜</dt>

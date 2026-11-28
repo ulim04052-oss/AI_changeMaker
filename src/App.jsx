@@ -21,6 +21,9 @@ import ApplyTemplateDialog from './components/ApplyTemplateDialog.jsx';
 import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTemplate.js';
 import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
+import Dashboard from './components/Dashboard.jsx';
+import { findMe } from './data/people.js';
+import { registerUser } from './storage/storage.js';
 
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
@@ -30,6 +33,8 @@ export default function App() {
   const [loaded, setLoaded] = useState(null); // { data, key }
   const [error, setError] = useState(null);
   const [saveStatus, setSaveStatus] = useState({ state: 'demo' });
+  // 'dashboard' = 첫 화면, 'calendar' = 큰 달력 (다시 불러와도 보던 화면 유지)
+  const [page, setPage] = useState('dashboard');
 
   const load = (note) => {
     setError(null);
@@ -63,12 +68,14 @@ export default function App() {
       initialData={loaded.data}
       initialNote={loaded.note}
       saveStatus={saveStatus}
+      page={page}
+      setPage={setPage}
       onReload={() => load('최신 내용을 다시 불러왔어요.')}
     />
   );
 }
 
-function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
+function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onReload }) {
   const [data, setData] = useState(initialData);
   setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
   const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
@@ -96,6 +103,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
   }, [data]);
 
   const products = data.products;
+  const me = findMe(data.users || [], data.me);
   const product = products.find((p) => p.id === selectedId) || products[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
 
@@ -199,6 +207,18 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
     setToast(null);
     setBanner(null);
   };
+
+  // ---------- 완료 체크 (시트 '일정' 탭의 '완료' 칸에 저장돼 모두에게 보여요) ----------
+  const toggleDone = (stepId) =>
+    setData((d) => ({
+      ...d,
+      products: d.products.map((p) => ({
+        ...p,
+        materials: p.materials.map((m) => (m.steps.some((s) => s.id === stepId)
+          ? { ...m, steps: m.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) }
+          : m)),
+      })),
+    }));
 
   // ---------- 메모 ----------
   const addMemo = (pid, text, stepId) =>
@@ -383,6 +403,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
     lastBackupAt: data.lastBackupAt,
     daysSinceBackup,
     onTemplates: () => { setSettingsOpen(false); setDialog({ type: 'templates' }); },
+    onDashboard: () => { setDetailId(null); setBanner(null); setPage('dashboard'); },
     onKinds: () => { setSettingsOpen(false); setDialog({ type: 'kinds' }); },
     onExport: doExport,
     onImportFile: pickImportFile,
@@ -398,6 +419,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
           templates={data.templates}
           vendors={data.vendors}
           productTypes={data.productTypes || PRODUCT_TYPES}
+          users={data.users || []}
+          defaultOwner={me?.name}
           onTypesChange={(productTypes) => setData((d) => ({ ...d, productTypes }))}
           onClose={() => setDialog(null)}
           onCreate={createProduct}
@@ -411,6 +434,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
           templates={data.templates}
           vendors={data.vendors}
           productTypes={data.productTypes || PRODUCT_TYPES}
+          users={data.users || []}
           onTypesChange={(productTypes) => setData((d) => ({ ...d, productTypes }))}
           onClose={() => setDialog(null)}
           onSave={(f) => saveProductInfo(product.id, f)}
@@ -467,6 +491,45 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
     </>
   );
 
+  // ---------- 대시보드 → 달력 이동 ----------
+  const openFromDash = ({ productId, date, eventId, view: v, scope: sc }) => {
+    if (productId) setSelectedId(productId);
+    setScope(sc || 'one');
+    setVendor('전체');
+    setDetailId(eventId || null);
+    if (v) setView(v); else if (date) goToDate(date);
+    setBanner(null);
+    setPage('calendar');
+    window.scrollTo(0, 0);
+  };
+
+  if (page === 'dashboard') {
+    return (
+      <>
+        <Dashboard
+          products={products}
+          users={data.users || []}
+          meEmail={data.me || ''}
+          me={me}
+          today={todayIso()}
+          initialView={{ year: parse(todayIso()).getFullYear(), month: parse(todayIso()).getMonth() }}
+          saveStatus={saveStatus}
+          onRetrySave={retrySave}
+          onReload={onReload}
+          onOpenCalendar={(v) => openFromDash({ view: v, scope: 'all' })}
+          onOpenProduct={(p, date) => openFromDash({ productId: p.id, date: date || todayIso() })}
+          onOpenEvent={(e) => openFromDash({ productId: e.productId, date: e.date, eventId: e.id })}
+          onToggleDone={toggleDone}
+          onRegister={async (name, team) => {
+            const users = await registerUser(data.users || [], data.me || '', name, team);
+            setData((d) => ({ ...d, users }));
+          }}
+        />
+        <Notices toast={toast} onUndo={undo} onCloseToast={() => setToast(null)} />
+      </>
+    );
+  }
+
   if (!product) {
     return (
       <div className="app">
@@ -499,6 +562,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
               onOffdayKeep={() => proposeMove(banner.stepId, banner.newDate)}
               onOffdayPrev={() => proposeMove(banner.stepId, banner.prev)}
               onCancelAsk={() => setBanner(null)}
+              onToggleDone={() => toggleDone(detail.id)}
               onChangeKind={(k) => updateProduct(product.id, (p) => ({
                 ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
               }))}

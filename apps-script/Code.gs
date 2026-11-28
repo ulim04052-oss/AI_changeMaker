@@ -12,10 +12,11 @@
 var TABS = {
   products: { name: '제품', headers: ['id', '제품명', '담당', '유형', '제조사', '유통', '런칭일', '부자재 입고', '완제품 입고', '색', '입고 간격', '회의 날짜'] },
   materials: { name: '부자재', headers: ['id', '제품 id', '부자재', '업체', '필요 일정', '제품명(참고)', '필요 일정 id'] },
-  steps: { name: '일정', headers: ['id', '제품 id', '부자재 id', '단계', '작업 유형', '날짜', '규칙', '변경 기록', '제품명(참고)', '부자재(참고)'] },
+  steps: { name: '일정', headers: ['id', '제품 id', '부자재 id', '단계', '작업 유형', '날짜', '규칙', '변경 기록', '제품명(참고)', '부자재(참고)', '완료'] },
   memos: { name: '이슈 메모', headers: ['id', '제품 id', '연결 일정 id', '내용', '제품명(참고)'] },
   templates: { name: '필요 일정', headers: ['id', '이름', '부자재 종류', '단계(JSON)'] },
   settings: { name: '설정', headers: ['항목', '값'] },
+  users: { name: '사용자', headers: ['이름', '팀', '이메일'] },
 };
 
 // 작업 유형: 시트에는 사람이 읽기 쉬운 이름으로 저장해요.
@@ -71,6 +72,7 @@ function getData() {
               return {
                 id: s[0], name: s[3], kind: kindByName[s[4]] || s[4] || 'meet', date: s[5], rule: s[6],
                 changes: s[7] ? String(s[7]).split('\n') : [],
+                done: s[10] === '완료',
               };
             }),
           };
@@ -88,7 +90,7 @@ function getData() {
     kinds: savedKinds,
     lastBackupAt: getSetting_('lastBackupAt') || null,
   };
-  return JSON.stringify({ revision: getRevision(), data: data });
+  return JSON.stringify({ revision: getRevision(), data: data, users: readUsers_(), me: myEmail_() });
 }
 
 /**
@@ -111,7 +113,7 @@ function saveData(json, baseRevision) {
       (p.materials || []).forEach(function (m) {
         M.push([m.id, p.id, m.name, m.vendor, m.templateName || '', p.name, m.templateId || '']);
         (m.steps || []).forEach(function (s) {
-          S.push([s.id, p.id, m.id, s.name, KIND_NAMES[s.kind] || s.kind, s.date, s.rule || '', (s.changes || []).join('\n'), p.name, m.name]);
+          S.push([s.id, p.id, m.id, s.name, KIND_NAMES[s.kind] || s.kind, s.date, s.rule || '', (s.changes || []).join('\n'), p.name, m.name, s.done ? '완료' : '']);
         });
       });
       (p.memos || []).forEach(function (n) {
@@ -202,4 +204,37 @@ function invert_(obj) {
   var out = {};
   Object.keys(obj).forEach(function (k) { out[obj[k]] = k; });
   return out;
+}
+
+// ---------- 사용자 (회사 구글 계정 ↔ 이름 · 팀) ----------
+// '사용자' 탭은 앱 저장(saveData)이 건드리지 않아요. 시트에서 직접 고쳐도 안전해요.
+function myEmail_() {
+  try { return Session.getActiveUser().getEmail() || ''; } catch (e) { return ''; }
+}
+
+function readUsers_() {
+  return readRows_('users').map(function (r) {
+    return { name: String(r[0]).trim(), team: String(r[1]).trim(), email: String(r[2]).trim() };
+  });
+}
+
+// 대시보드에서 "내 정보 등록/수정"을 누르면 불려요. 로그인한 계정의 줄을 고치거나 새로 넣어요.
+function registerUser(name, team) {
+  var email = myEmail_();
+  if (!email) throw new Error('로그인한 회사 계정을 확인할 수 없어요.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = sheet_('users');
+    sh.getRange(1, 1, 1, 3).setValues([TABS.users.headers]);
+    var rows = readRows_('users');
+    var at = -1;
+    rows.forEach(function (r, i) { if (String(r[2]).trim().toLowerCase() === email.toLowerCase()) at = i; });
+    var row = [[String(name).trim(), String(team).trim(), email]];
+    var range = at >= 0 ? sh.getRange(at + 2, 1, 1, 3) : sh.getRange(sh.getLastRow() + 1, 1, 1, 3);
+    range.setNumberFormat('@').setValues(row);
+  } finally {
+    lock.releaseLock();
+  }
+  return JSON.stringify(readUsers_());
 }

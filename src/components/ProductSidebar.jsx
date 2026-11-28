@@ -89,8 +89,8 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
           {rows.map((s) => (
             <li key={s.id}>
               <button className="step-row" onClick={() => onOpenStep(s.open)}>
-                <span className="dot" style={{ background: KINDS[s.kind].dot }} />
-                <span className={'grow' + (s.bold ? ' strong' : '')}>{s.name}</span>
+                {s.done ? <span className="step-done" aria-label="완료"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></span> : <span className="dot" style={{ background: KINDS[s.kind].dot }} />}
+                <span className={'grow' + (s.bold ? ' strong' : '') + (s.done ? ' done-text' : '')}>{s.name}</span>
                 {s.auto && <span className="tag">자동</span>}
                 {byId[s.open]?.memoCount > 0 && <span className="bubble" aria-label="연결된 메모 수">{byId[s.open].memoCount}</span>}
                 <span className="num">{mdw(s.date)}</span>

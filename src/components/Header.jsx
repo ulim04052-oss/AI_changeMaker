@@ -3,11 +3,15 @@ import { md } from '../engine/dates.js';
 
 export default function Header({
   onNew, settingsOpen, setSettingsOpen, saveStatus, onRetrySave, onReload,
-  lastBackupAt, daysSinceBackup, onTemplates, onKinds, onExport, onImportFile,
+  lastBackupAt, daysSinceBackup, onTemplates, onKinds, onDashboard, onExport, onImportFile,
 }) {
   const fileRef = useRef(null);
   return (
     <header className="header">
+      <button className="btn back-dash" onClick={onDashboard}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        대시보드
+      </button>
       <div className="brand">제품 일정 캘린더</div>
       <div className="grow" />
       <SaveStatus status={saveStatus} onRetry={onRetrySave} onReload={onReload} />
@@ -41,7 +45,7 @@ export default function Header({
 }
 
 // 저장 상태: 미리보기 / 저장 중 / 저장됨 / 실패 / 다른 사람이 먼저 고침
-function SaveStatus({ status, onRetry, onReload }) {
+export function SaveStatus({ status, onRetry, onReload }) {
   if (!status) return null;
   const { state, message } = status;
   if (state === 'demo') return <span className="save-pill muted" title="미리보기라서 저장되지 않아요. 새로고침하면 처음으로 돌아가요.">미리보기 · 저장 안 됨</span>;

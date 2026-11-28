@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
+import OwnerPicker from './OwnerPicker.jsx';
 import { CHANNELS, KINDS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
 import { arrivals, full, mdw, stepsFromTemplate } from '../engine/dates.js';
 
-const initialForm = (templates, types) => ({
+const initialForm = (templates, types, owner) => ({
   name: '',
   type: types[0] || '',
   channel: '올리브영',
   maker: '',
-  owner: '배유림',
+  owner: owner || '',
   launch: '2027-04-20',
   color: 'brown',
   gaps: { finishedN: 1, finishedUnit: '달', materialN: 2, materialUnit: '주' },
@@ -19,8 +20,8 @@ const initialForm = (templates, types) => ({
   ],
 });
 
-export default function NewProductDialog({ templates, vendors, productTypes, onTypesChange, onClose, onCreate, onNewTemplate, draft }) {
-  const [f, setF] = useState(() => draft || initialForm(templates, productTypes));
+export default function NewProductDialog({ templates, vendors, productTypes, onTypesChange, users = [], defaultOwner, onClose, onCreate, onNewTemplate, draft }) {
+  const [f, setF] = useState(() => draft || initialForm(templates, productTypes, defaultOwner));
   const [gapOpen, setGapOpen] = useState(false);
   const kinds = [...new Set(templates.map((t) => t.materialKind).filter(Boolean))];
   const templatesOf = (kind) => {
@@ -64,9 +65,8 @@ export default function NewProductDialog({ templates, vendors, productTypes, onT
             <div className="form-grid">
               <label htmlFor="np-name">제품명</label>
               <input id="np-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="예: 타입넘버 핸드크림 30ml" autoFocus />
-
-              <label htmlFor="np-owner">담당</label>
-              <input id="np-owner" className="input" value={f.owner} onChange={(e) => set({ owner: e.target.value })} placeholder="예: 배유림" />
+              <span>담당</span>
+              <OwnerPicker value={f.owner} users={users} onChange={(owner) => set({ owner })} />
 
               <span>제품 유형</span>
               <TypePicker types={productTypes} value={f.type} onChange={(type) => set({ type })} onTypesChange={onTypesChange} />
