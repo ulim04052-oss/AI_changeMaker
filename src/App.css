@@ -410,3 +410,20 @@ select.input { padding-right: 28px; }
 .readonly-note { display: flex; align-items: center; gap: 6px; padding: 7px 10px; margin: 6px 0; border-radius: 8px; background: #F3F3F0; color: var(--ink-2); font-size: 12px; }
 .readonly-note svg { flex-shrink: 0; }
 .team-admin { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+/* 리스트 보기 */
+.cal-mode-group { display: flex; gap: 8px; align-items: center; }
+.list-view { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.list-view.empty { padding: 40px 16px; text-align: center; }
+.list-day + .list-day { border-top: 1px solid var(--line); }
+.list-day-head { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #F3F3F0; font-size: 13px; }
+.list-day.today .list-day-head { background: #EAEAE5; }
+.list-day-head .sun { color: #C0392B; }
+.list-day-head .sat { color: #2F5FB3; }
+.list-day-head .hol { font-size: 11px; color: #C0392B; }
+.list-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 16px; border: 0; border-top: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: var(--ink); }
+.list-row:hover { background: #FAFAF8; }
+.list-row.active { box-shadow: inset 0 0 0 2px var(--ink); }
+.list-text { display: inline-flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.list-sep { color: var(--muted); }
+.kind-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+@media (max-width: 720px) { .list-row { flex-wrap: wrap; } .list-row .grow { display: none; } }

@@ -9,6 +9,7 @@ import ProductSidebar from './components/ProductSidebar.jsx';
 import TaskDetail from './components/TaskDetail.jsx';
 import CalendarToolbar from './components/CalendarToolbar.jsx';
 import MonthCalendar from './components/MonthCalendar.jsx';
+import ListView from './components/ListView.jsx';
 import MonthNav from './components/MonthNav.jsx';
 import Notices from './components/Notices.jsx';
 import EmptyState from './components/EmptyState.jsx';
@@ -84,6 +85,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   const [selectedId, setSelectedId] = useState(() => data.products[0]?.id || null);
   const [scope, setScope] = useState('one'); // 'one' = 이 제품만, 'all' = 전체 제품
   const [vendor, setVendor] = useState('전체');
+  const [calMode, setCalMode] = useState('calendar'); // 'calendar' | 'list'
   // 미리보기는 예시 데이터가 있는 2026년 12월부터, 실제(구글 시트)는 이번 달부터
   const [view, setView] = useState(() => {
     if (storageMode() === 'demo') return { year: 2026, month: 11 };
@@ -650,8 +652,19 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             onToggleProduct={(id) => setHiddenProducts((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; })}
             onShowAllProducts={() => setHiddenProducts(new Set())}
             center={<MonthNav view={view} onPrev={headerProps.onPrev} onNext={headerProps.onNext} />}
-            right={<button className="btn" onClick={headerProps.onToday}>오늘</button>}
+            right={(
+              <div className="cal-mode-group">
+                <button className="btn" onClick={headerProps.onToday}>오늘</button>
+                <div className="segmented" role="group" aria-label="보기 방식">
+                  <button className={calMode === 'calendar' ? 'on' : ''} aria-pressed={calMode === 'calendar'} onClick={() => setCalMode('calendar')}>캘린더</button>
+                  <button className={calMode === 'list' ? 'on' : ''} aria-pressed={calMode === 'list'} onClick={() => setCalMode('list')}>리스트</button>
+                </div>
+              </div>
+            )}
           />
+          {calMode === 'list' ? (
+            <ListView view={view} events={events} scope={scope} products={products} activeId={detailId} onPick={openDetail} />
+          ) : (
           <MonthCalendar
             view={view}
             events={events}
@@ -661,6 +674,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             onPick={openDetail}
             onEmpty={() => setDetailId(null)}
           />
+          )}
           <p className="foot-note">
             칩을 누르면 왼쪽이 그 작업 상세로 바뀌어요 · 돌아가기: 위 버튼, 달력 빈 칸, Esc · 지금은 예시 데이터예요
           </p>
