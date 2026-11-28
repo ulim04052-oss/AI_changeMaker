@@ -400,3 +400,10 @@ select.input { padding-right: 28px; }
 @media (max-width: 720px) { .team-grid { grid-template-columns: 1fr 1fr; } .team-grid.head { display: none; } }
 .dash-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; width: min(560px, calc(100vw - 32px)); }
 .dash-toast:empty { display: none; }
+.sub-nav { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 4px 10px; }
+.sub-nav .menu-item { min-height: 38px; font-size: 13px; }
+.sub-head { color: var(--ink-2); font-weight: 500; gap: 6px; }
+.sub-item { padding-left: 30px; }
+.dash-nav .sub-item.current { background: var(--soft); color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--ink); }
+.dash-nav .menu-item.strong:not(.current) { background: #EDEDE9; }
+.sub-empty { padding: 4px 12px 8px 30px; }

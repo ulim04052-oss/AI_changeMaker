@@ -55,5 +55,5 @@ export function findEvent(products, id) {
 }
 
 export function shortName(name) {
-  return name.replace('타입넘버 ', '');
+  return name.replace(/^\[[^\]]*\]\s*/, '').replace('타입넘버 ', '');
 }

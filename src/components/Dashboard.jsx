@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { colorOf } from '../data/constants.js';
 import { allEvents, shortName } from '../data/selectors.js';
 import { holidayName, md, mdw, parse, toIso, weekday } from '../engine/dates.js';
-import { myProducts, ownersOf, teamProducts } from '../data/people.js';
+import { brandOf, myProducts, ownersOf, teamMembers, teamProducts } from '../data/people.js';
+import { BRANDS } from '../data/constants.js';
 import { SaveStatus } from './Header.jsx';
 
 const addDays = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return toIso(d); };
@@ -14,12 +15,15 @@ export default function Dashboard({
   onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam,
 }) {
   const [scope, setScope] = useState('mine');
+  const [filter, setFilter] = useState(null); // 팀 보기 안에서: { kind: 'member' | 'brand', name }
+  const [sub, setSub] = useState({ member: false, brand: false }); // 하위 메뉴 펼침
   const [view, setView] = useState(initialView);
   const [editingMe, setEditingMe] = useState(false);
   const [open, setOpen] = useState({ today: true, issues: true, week: true }); // 오른쪽 칸 펼침
   const mine = scope === 'mine';
   const pickScope = (sc) => {
     setScope(sc);
+    setFilter(null);
     // 팀 보기는 할 일이 많아서 처음엔 접어 둬요
     const o = sc === 'mine';
     setOpen({ today: o, issues: o, week: o });
@@ -27,9 +31,21 @@ export default function Dashboard({
   const toggle = (k) => setOpen((x) => ({ ...x, [k]: !x[k] }));
 
   const prods = useMemo(
-    () => (mine ? myProducts(products, me) : teamProducts(products, users, me)),
-    [mine, products, users, me]
+    () => {
+      if (mine) return myProducts(products, me);
+      const team = teamProducts(products, users, me);
+      if (filter?.kind === 'member') return team.filter((p) => ownersOf(p).includes(filter.name));
+      if (filter?.kind === 'brand') return team.filter((p) => brandOf(p) === filter.name);
+      return team;
+    },
+    [mine, products, users, me, filter]
   );
+  const members = teamMembers(users, me);
+  const teamAll = mine ? [] : teamProducts(products, users, me);
+  const countBy = (fn) => teamAll.filter(fn).length;
+  const pickFilter = (f) => { setScope('team'); setFilter(f); };
+  const isF = (kind, name) => !mine && filter?.kind === kind && filter.name === name;
+  const viewTitle = mine ? '나의 제품' : filter ? (filter.kind === 'member' ? `${filter.name} 담당 제품` : `${filter.name} 제품`) : '팀의 제품';
   const events = useMemo(() => allEvents(prods), [prods]);
   const pById = Object.fromEntries(products.map((p) => [p.id, p]));
   const who = (p) => (mine ? '' : ` · ${ownersOf(p).join(', ') || '담당 미정'}`);
@@ -119,7 +135,30 @@ export default function Dashboard({
           </section>
           <nav className="card dash-nav" aria-label="메뉴">
             <button className={'menu-item' + (mine ? ' current strong' : '')} aria-current={mine ? 'page' : undefined} onClick={() => pickScope('mine')}>나의 제품 일정</button>
-            <button className={'menu-item' + (!mine ? ' current strong' : '')} aria-current={!mine ? 'page' : undefined} onClick={() => pickScope('team')}>팀의 제품 일정</button>
+            <button className={'menu-item' + (!mine && !filter ? ' current strong' : !mine ? ' strong' : '')} aria-current={!mine && !filter ? 'page' : undefined}
+              onClick={() => { if (mine) pickScope('team'); else setFilter(null); }}>팀의 제품 일정</button>
+            {!mine && (
+              <div className="sub-nav">
+                <button className="menu-item sub-head" aria-expanded={sub.member} onClick={() => setSub((x) => ({ ...x, member: !x.member }))}>
+                  <Chevron open={sub.member} />팀원별 제품
+                </button>
+                {sub.member && (members.length ? members.map((u) => (
+                  <button key={u.email || u.name} className={'menu-item sub-item' + (isF('member', u.name) ? ' current' : '')}
+                    aria-current={isF('member', u.name) ? 'page' : undefined} onClick={() => pickFilter({ kind: 'member', name: u.name })}>
+                    <span className="grow">{u.name}</span><span className="muted small">{countBy((p) => ownersOf(p).includes(u.name))}</span>
+                  </button>
+                )) : <div className="muted small sub-empty">팀원 관리에서 팀원을 추가해 주세요.</div>)}
+                <button className="menu-item sub-head" aria-expanded={sub.brand} onClick={() => setSub((x) => ({ ...x, brand: !x.brand }))}>
+                  <Chevron open={sub.brand} />브랜드별 제품
+                </button>
+                {sub.brand && BRANDS.map((b) => (
+                  <button key={b} className={'menu-item sub-item' + (isF('brand', b) ? ' current' : '')}
+                    aria-current={isF('brand', b) ? 'page' : undefined} onClick={() => pickFilter({ kind: 'brand', name: b })}>
+                    <span className="grow">{b}</span><span className="muted small">{countBy((p) => brandOf(p) === b)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="menu-sep" />
             <button className="menu-item" onClick={onTeam}>팀원 관리</button>
           </nav>
@@ -169,7 +208,7 @@ export default function Dashboard({
 
           <section className="card">
             <div className="row gap8">
-              <h2 className="card-title grow">현재 진행 제품</h2>
+              <h2 className="card-title grow">현재 진행 제품 · {viewTitle}</h2>
               <span className="muted small">{productRows.length}개</span>
             </div>
             {productRows.length === 0 && (
@@ -250,6 +289,12 @@ export default function Dashboard({
         </aside>
       </div>
     </div>
+  );
+}
+
+function Chevron({ open }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flexShrink: 0 }}><path d="M9 6l6 6-6 6" /></svg>
   );
 }
 

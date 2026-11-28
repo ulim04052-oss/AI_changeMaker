@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
 import OwnerPicker from './OwnerPicker.jsx';
+import { brandOf } from '../data/people.js';
 import { CHANNELS, KINDS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
 import { arrivals, full, mdw, stepsFromTemplate } from '../engine/dates.js';
 
@@ -64,7 +65,10 @@ export default function NewProductDialog({ templates, vendors, productTypes, onT
             <h3 className="card-title">1 · 기본 정보</h3>
             <div className="form-grid">
               <label htmlFor="np-name">제품명</label>
-              <input id="np-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="예: 타입넘버 핸드크림 30ml" autoFocus />
+              <div className="col gap6">
+                <input id="np-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="예: 타입넘버 핸드크림 30ml" autoFocus />
+                <span className="muted small">{brandOf({ name: f.name }) ? <>브랜드: <b>{brandOf({ name: f.name })}</b> (제품명 [ ] 안에서 자동 인식)</> : "제품명 앞에 [타입넘버]처럼 적으면 브랜드로 묶여요"}</span>
+              </div>
               <span>담당</span>
               <OwnerPicker value={f.owner} users={users} onChange={(owner) => set({ owner })} />
 

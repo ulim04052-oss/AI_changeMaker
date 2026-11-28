@@ -17,3 +17,16 @@ export function teamProducts(products, users, me) {
   if (!names.includes(me.name)) names.push(me.name);
   return products.filter((p) => ownersOf(p).some((n) => names.includes(n)));
 }
+
+// 제품명 [ ] 안의 글자 = 브랜드 (없으면 '')
+export const brandOf = (p) => {
+  const m = /\[([^\]]+)\]/.exec(p.name || '');
+  return m ? m[1].trim() : '';
+};
+
+// 같은 팀 사람들 (나 포함). 내 정보가 없으면 등록된 모든 사람
+export function teamMembers(users, me) {
+  if (!me) return users;
+  const list = users.filter((u) => u.team && u.team === me.team);
+  return list.some((u) => u.name === me.name) ? list : [me, ...list];
+}

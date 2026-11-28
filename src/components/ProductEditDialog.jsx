@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
 import OwnerPicker from './OwnerPicker.jsx';
+import { brandOf } from '../data/people.js';
 import { CHANNELS, MEETINGS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
 import { arrivals, md, mdw, workdayDiff } from '../engine/dates.js';
 
@@ -46,7 +47,10 @@ export default function ProductEditDialog({ product, templates, vendors, product
         <div className="col gap12 edit-left">
         <div className="form-grid">
           <label htmlFor="pe-name">제품명</label>
-          <input id="pe-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} autoFocus />
+          <div className="col gap6">
+            <input id="pe-name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} autoFocus />
+            <span className="muted small">{brandOf({ name: f.name }) ? <>브랜드: <b>{brandOf({ name: f.name })}</b> (제품명 [ ] 안에서 자동 인식)</> : "제품명 앞에 [타입넘버]처럼 적으면 브랜드로 묶여요"}</span>
+          </div>
           <span>담당</span>
           <OwnerPicker value={f.owner} users={users} onChange={(owner) => set({ owner })} />
 

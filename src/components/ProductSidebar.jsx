@@ -2,6 +2,7 @@ import { useState, Fragment } from 'react';
 import { KINDS, colorOf, MEETINGS } from '../data/constants.js';
 import { full, mdw } from '../engine/dates.js';
 import { productEvents } from '../data/selectors.js';
+import { brandOf } from '../data/people.js';
 import MemoComposer from './MemoComposer.jsx';
 import MemoItem from './MemoItem.jsx';
 
@@ -58,6 +59,7 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
         </div>
         <dl className="info-grid bold-labels">
           <dt>담당</dt><dd>{product.owner || <span className="muted">미정</span>}</dd>
+          {brandOf(product) && (<><dt>브랜드</dt><dd>{brandOf(product)}</dd></>)}
           <dt>유형</dt><dd>{product.type}</dd>
           <dt>제조사</dt><dd>{product.maker || <span className="muted">미정</span>}</dd>
           <dt>유통</dt><dd>{product.channel || <span className="muted">미정</span>}</dd>
