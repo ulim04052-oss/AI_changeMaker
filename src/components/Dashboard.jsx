@@ -6,7 +6,7 @@ import { myProducts, ownersOf, teamProducts } from '../data/people.js';
 import { SaveStatus } from './Header.jsx';
 
 const addDays = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return toIso(d); };
-const DOWS = ['월', '화', '수', '목', '금', '토', '일'];
+const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 첫 화면: 나의/팀의 제품 일정 한눈에 보기
 export default function Dashboard({
@@ -35,10 +35,10 @@ export default function Dashboard({
   const who = (p) => (mine ? '' : ` · ${ownersOf(p).join(', ') || '담당 미정'}`);
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
-  // 작은 달력 (월요일 시작)
+  // 작은 달력 (큰 달력과 같이 일요일 시작)
   const cells = useMemo(() => {
     const first = new Date(view.year, view.month, 1);
-    const offset = (first.getDay() + 6) % 7;
+    const offset = first.getDay();
     const last = new Date(view.year, view.month + 1, 0).getDate();
     const n = Math.ceil((offset + last) / 7) * 7;
     const out = [];
@@ -136,10 +136,10 @@ export default function Dashboard({
               <button className="btn" style={{ justifySelf: 'end' }} onClick={() => onOpenCalendar(view, mine)}>크게 보기 ›</button>
             </div>
             <div className="mini-cal">
-              {DOWS.map((d, i) => <div key={d} className={'mini-dow' + (i === 6 ? ' sun' : i === 5 ? ' sat' : '')}>{d}</div>)}
+              {DOWS.map((d, i) => <div key={d} className={'mini-dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{d}</div>)}
               {cells.map((c) => {
                 const hol = holidayName(c.iso);
-                const numCls = !c.inMonth ? 'out' : c.dow === 6 || hol ? 'sun' : c.dow === 5 ? 'sat' : '';
+                const numCls = !c.inMonth ? 'out' : c.dow === 0 || hol ? 'sun' : c.dow === 6 ? 'sat' : '';
                 return (
                   <div key={c.iso} className={'mini-cell' + (c.inMonth ? '' : ' out')}>
                     <div className="mini-num">
