@@ -322,3 +322,5 @@ select.input { padding-right: 28px; }
 .legend-toggle.off .dot { opacity: .35; }
 .legend-sep { width: 1px; height: 18px; background: var(--line); }
 .legend .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+.detail-ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--ask-bg); border: 1px solid var(--ask-line); color: var(--ask-ink); line-height: 1.5; }
+.detail-ask .btn.sm { height: 34px; }

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { KINDS, KIND_ORDER, colorOf } from '../data/constants.js';
-import { full } from '../engine/dates.js';
+import { full, md, mdw } from '../engine/dates.js';
 import MemoComposer from './MemoComposer.jsx';
 import MemoItem from './MemoItem.jsx';
 
 // 칩을 누르면 왼쪽 패널이 이 화면으로 바뀌어요 (팝업 없음)
-export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, onAddMemo, onEditMemo, onDeleteMemo }) {
+export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, ask, onPushAll, onPushOne, onOffdayKeep, onOffdayPrev, onCancelAsk, onAddMemo, onEditMemo, onDeleteMemo }) {
   const [editingDate, setEditingDate] = useState(false);
   const [composing, setComposing] = useState(false);
   const [draftDate, setDraftDate] = useState(ev.date);
@@ -77,6 +77,27 @@ export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, 
           {ev.vendor && (<><dt>업체</dt><dd>{ev.vendor}</dd></>)}
           <dt>필요 일정</dt><dd>{ev.rule}</dd>
         </dl>
+        {ask?.type === 'push' && (
+          <div className="detail-ask">
+            <div className="strong">{md(ask.from)} → {md(ask.to)}로 옮겨요. 뒤 일정 {ask.later.length}개도 같이 밀까요?</div>
+            <div className="small">{ask.later.map((l) => `${l.name} ${md(l.from)} → ${md(l.to)}`).join(', ')}</div>
+            <div className="row wrap gap6">
+              <button className="btn sm ask-solid" onClick={onPushAll}>같이 밀기</button>
+              <button className="btn sm ask-line" onClick={onPushOne}>이것만 옮기기</button>
+              <button className="btn sm ask-line" onClick={onCancelAsk}>취소</button>
+            </div>
+          </div>
+        )}
+        {ask?.type === 'offday' && (
+          <div className="detail-ask">
+            <div className="strong">{md(ask.newDate)}는 쉬는 날이에요. 그래도 이 날로 둘까요?</div>
+            <div className="row wrap gap6">
+              <button className="btn sm ask-line" onClick={onOffdayKeep}>그대로 두기</button>
+              <button className="btn sm ask-solid" onClick={onOffdayPrev}>앞 평일({mdw(ask.prev)})로</button>
+              <button className="btn sm ask-line" onClick={onCancelAsk}>취소</button>
+            </div>
+          </div>
+        )}
         {!ev.editable && (
           <div className="muted small">{ev.manual ? '이 날짜는 제품 정보 [수정]에서 바꿀 수 있어요.' : '이 날짜는 런칭일에서 자동으로 계산돼요. 런칭일은 제품 정보 [수정]에서 바꿀 수 있어요.'}</div>
         )}

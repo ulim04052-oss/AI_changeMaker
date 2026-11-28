@@ -493,6 +493,12 @@ function CalendarApp({ initialData, initialNote, saveStatus, onReload }) {
               product={product}
               onBack={() => setDetailId(null)}
               onMove={(d) => askMove(detail.id, d)}
+              ask={banner && banner.stepId === detail.id ? banner : null}
+              onPushAll={() => applyMove(banner.stepId, banner.to, banner.later)}
+              onPushOne={() => applyMove(banner.stepId, banner.to, [])}
+              onOffdayKeep={() => proposeMove(banner.stepId, banner.newDate)}
+              onOffdayPrev={() => proposeMove(banner.stepId, banner.prev)}
+              onCancelAsk={() => setBanner(null)}
               onChangeKind={(k) => updateProduct(product.id, (p) => ({
                 ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
               }))}
