@@ -238,7 +238,7 @@ select.input { padding-right: 28px; }
 .compact .swatch { width: 32px; height: 32px; }
 .compact .form-grid { gap: 8px 12px; }
 .compact .arrival-row { padding: 8px 12px; }
-.compact .mat-row { grid-template-columns: 108px minmax(0, 1fr) minmax(0, 1.3fr) 40px; }
+.compact .mat-row { grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1.3fr) 40px; }
 .compact .mat-row .btn.icon { width: 40px; height: 40px; }
 .modal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid #E6E6E1; }
 .two-col { display: flex; flex-wrap: wrap; gap: 24px; }
@@ -251,7 +251,7 @@ select.input { padding-right: 28px; }
 .arrival-name { width: 88px; color: var(--muted); }
 .gap-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #B45309; border-radius: 8px; background: #FFFBEB; font-size: 13px; }
 .gap-box .full-line { flex-basis: 100%; color: var(--ask-ink); }
-.mat-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.6fr) 64px 44px; gap: 8px; align-items: center; }
+.mat-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.6fr) 64px 44px; gap: 8px; align-items: center; }
 .preview { flex: 1 1 380px; min-width: 0; background: var(--soft); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; align-self: flex-start; }
 .preview-list { list-style: none; margin: 0; padding: 0; }
 .preview-list li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid #E6E6E1; }

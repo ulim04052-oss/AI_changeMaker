@@ -16,11 +16,16 @@ const initialForm = (templates, types, owner) => ({
   launch: '2027-04-20',
   color: 'brown',
   gaps: { finishedN: 1, finishedUnit: '달', materialN: 2, materialUnit: '주' },
-  materials: [
-    { kind: '튜브', vendor: 'KBI', templateId: templates.find((t) => t.materialKind === '튜브')?.id || templates[0]?.id },
-    { kind: '라벨', vendor: 'A업체', templateId: templates.find((t) => t.materialKind === '라벨')?.id || templates[0]?.id },
-  ],
+  // 기본 부자재: 용기 · 단상자 · 라벨 (업체는 비워 두고 직접 적어요)
+  materials: DEFAULT_MATS.map((kind) => ({ kind, vendor: '', templateId: defaultTemplate(templates, kind) })),
 });
+
+const DEFAULT_MATS = ['용기', '단상자', '라벨'];
+// 그 종류의 필요 일정이 있으면 그것, 용기는 없으면 튜브 것을, 그래도 없으면 첫 번째
+const defaultTemplate = (templates, kind) =>
+  (templates.find((t) => t.materialKind === kind)
+    || (kind === '용기' && templates.find((t) => t.materialKind === '튜브'))
+    || templates[0])?.id;
 
 export default function NewProductDialog({ templates, vendors, productTypes, onTypesChange, users = [], defaultOwner, onClose, onCreate, onNewTemplate, draft }) {
   const [f, setF] = useState(() => draft || initialForm(templates, productTypes, defaultOwner));
@@ -143,7 +148,7 @@ export default function NewProductDialog({ templates, vendors, productTypes, onT
                     onChange={(e) => setMat(i, { kind: e.target.value, templateId: templatesOf(e.target.value)[0]?.id })}>
                     {(kinds.includes(m.kind) ? kinds : [m.kind, ...kinds]).map((k) => <option key={k} value={k}>{k}</option>)}
                   </select>
-                  <input className="input" list="vendor-list" value={m.vendor} onChange={(e) => setMat(i, { vendor: e.target.value })} aria-label="업체 (목록에서 고르거나 새로 입력)" placeholder="업체" />
+                  <input className="input" list="vendor-list" value={m.vendor} onChange={(e) => setMat(i, { vendor: e.target.value })} aria-label="업체 (목록에서 고르거나 새로 입력)" placeholder="업체 이름 작성" />
                   <select
                     className="input" value={m.templateId || ''} aria-label="필요 일정"
                     onChange={(e) => (e.target.value === '__new' ? onNewTemplate(f) : setMat(i, { templateId: e.target.value, kind: templates.find((x) => x.id === e.target.value)?.materialKind || m.kind }))}
