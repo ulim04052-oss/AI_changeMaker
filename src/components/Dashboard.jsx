@@ -93,16 +93,18 @@ export default function Dashboard({
     return out.sort((a, b) => (a.tone === b.tone ? byDate(a, b) : a.tone === 'red' ? -1 : 1));
   }, [prods, today]);
 
-  // 현재 진행 제품 (런칭 전)
-  const productRows = prods
-    .filter((p) => p.launch >= today)
-    .sort((a, b) => (a.launch < b.launch ? -1 : 1))
-    .map((p) => {
-      const steps = p.materials.flatMap((m) => m.steps.map((s) => ({ ...s, mat: m.name })));
-      const done = steps.filter((s) => s.done).length;
-      const next = steps.filter((s) => !s.done).sort(byDate)[0];
-      return { p, done, total: steps.length, next };
-    });
+  // 제품마다 진행 정도 계산
+  // 완료 제품 = 런칭일이 지났거나, 모든 일정에 완료 체크가 된 제품. 나머지는 현재 진행 제품
+  const allRows = prods.map((p) => {
+    const steps = p.materials.flatMap((m) => m.steps.map((s) => ({ ...s, mat: m.name })));
+    const done = steps.filter((s) => s.done).length;
+    const next = steps.filter((s) => !s.done).sort(byDate)[0];
+    const finished = p.launch < today || (steps.length > 0 && done === steps.length);
+    return { p, done, total: steps.length, next, finished };
+  });
+  const productRows = allRows.filter((r) => !r.finished).sort((a, b) => (a.p.launch < b.p.launch ? -1 : 1));
+  const doneRows = allRows.filter((r) => r.finished).sort((a, b) => (a.p.launch > b.p.launch ? -1 : 1));
+  const [doneOpen, setDoneOpen] = useState(true);
 
   const prevMonth = () => setView((v) => (v.month === 0 ? { year: v.year - 1, month: 11 } : { ...v, month: v.month - 1 }));
   const nextMonth = () => setView((v) => (v.month === 11 ? { year: v.year + 1, month: 0 } : { ...v, month: v.month + 1 }));
@@ -215,26 +217,25 @@ export default function Dashboard({
               <div className="muted small">{mine && !me ? '왼쪽에 내 이름과 팀을 등록하면 내가 담당한 제품이 보여요.' : '진행 중인 제품이 없어요. 제품의 담당자 칸에 이름을 넣으면 여기에 보여요.'}</div>
             )}
             <ul className="dash-products">
-              {productRows.map(({ p, done, total, next }) => (
-                <li key={p.id}>
-                  <button className="dash-product" onClick={() => onOpenProduct(p, next?.date)}>
-                    <span className="dot lg" style={dot(p)} />
-                    <span className="dash-product-main">
-                      <span className="strong">{p.name}</span>
-                      <span className="muted small">
-                        {!mine && `담당 ${ownersOf(p).join(', ') || '미정'} · `}런칭 {p.launch.replaceAll('-', '.')}
-                        {next ? ` · 다음 일정: ${next.mat} ${next.name} ${md(next.date)}` : ' · 남은 일정 없음'}
-                      </span>
-                    </span>
-                    <span className="dash-progress">
-                      <span className="muted small">진행 {total ? Math.round((done / total) * 10) : 0} / 10단계</span>
-                      <span className="bar"><span style={{ width: `${total ? Math.round((done / total) * 10) * 10 : 0}%`, background: colorOf(p.color).dot }} /></span>
-                    </span>
-                    <span className="muted" aria-hidden="true">›</span>
-                  </button>
-                </li>
+              {productRows.map((r) => (
+                <ProductRow key={r.p.id} r={r} mine={mine} dot={dot} onOpen={() => onOpenProduct(r.p, r.next?.date)} />
               ))}
             </ul>
+          </section>
+
+          <section className="card">
+            <Fold title={`완료 제품 · ${viewTitle}`} open={doneOpen} onToggle={() => setDoneOpen((o) => !o)}
+              right={<span className="muted small">{doneRows.length}개</span>} />
+            {doneOpen && doneRows.length === 0 && (
+              <div className="muted small">아직 완료된 제품이 없어요. 런칭일이 지나거나 모든 일정에 완료 체크를 하면 여기로 옮겨져요.</div>
+            )}
+            {doneOpen && doneRows.length > 0 && (
+              <ul className="dash-products done">
+                {doneRows.map((r) => (
+                  <ProductRow key={r.p.id} r={r} mine={mine} dot={dot} finished onOpen={() => onOpenProduct(r.p, r.p.launch)} />
+                ))}
+              </ul>
+            )}
           </section>
         </main>
 
@@ -307,6 +308,32 @@ function Fold({ title, open, onToggle, right }) {
       </button>
       {right}
     </div>
+  );
+}
+
+function ProductRow({ r: { p, done, total, next }, mine, dot, finished, onOpen }) {
+  const step = total ? Math.round((done / total) * 10) : 0;
+  return (
+    <li>
+      <button className="dash-product" onClick={onOpen}>
+        <span className="dot lg" style={dot(p)} />
+        <span className="dash-product-main">
+          <span className="strong">{p.name}</span>
+          <span className="muted small">
+            {!mine && `담당 ${ownersOf(p).join(', ') || '미정'} · `}런칭 {p.launch.replaceAll('-', '.')}
+            {finished ? (done === total ? ' · 모든 일정 완료' : ` · 완료 체크 ${done}/${total}`)
+              : next ? ` · 다음 일정: ${next.mat} ${next.name} ${md(next.date)}` : ' · 남은 일정 없음'}
+          </span>
+        </span>
+        {finished ? <span className="tag">완료</span> : (
+          <span className="dash-progress">
+            <span className="muted small">진행 {step} / 10단계</span>
+            <span className="bar"><span style={{ width: `${step * 10}%`, background: colorOf(p.color).dot }} /></span>
+          </span>
+        )}
+        <span className="muted" aria-hidden="true">›</span>
+      </button>
+    </li>
   );
 }
 
