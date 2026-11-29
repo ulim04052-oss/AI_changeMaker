@@ -301,7 +301,7 @@ select.input { padding-right: 28px; }
 
 .tpl-row > .ask-inline { flex-basis: 100%; margin-top: 0; margin-right: -24px; }
 .type-pill { display: inline-flex; align-items: center; padding: 0; overflow: hidden; cursor: default; }
-.type-pill .type-name { height: 100%; padding: 0 6px 0 14px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.type-pill .type-name { height: 100%; display: inline-flex; align-items: center; line-height: 1; padding: 0 6px 0 14px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
 .type-pill .type-x { width: 26px; height: 100%; padding: 0 6px 0 2px; border: 0; background: transparent; color: #9a9a94; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .type-pill .type-x:hover { color: var(--ink); }
 .type-pill.on .type-x { color: #c9c9c3; }
