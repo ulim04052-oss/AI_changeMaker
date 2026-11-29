@@ -428,3 +428,6 @@ select.input { padding-right: 28px; }
 .kind-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 @media (max-width: 720px) { .list-row { flex-wrap: wrap; } .list-row .grow { display: none; } }
 .dash-products.done .dash-product-main .strong { color: var(--ink-2); }
+.swatch-add { position: relative; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1.5px dashed #b9b9b2; color: var(--ink-2); }
+.swatch-add:hover { border-color: var(--ink); color: var(--ink); }
+.swatch-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }

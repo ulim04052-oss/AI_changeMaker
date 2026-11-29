@@ -3,7 +3,8 @@ import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
 import OwnerPicker from './OwnerPicker.jsx';
 import { brandOf } from '../data/people.js';
-import { CHANNELS, MEETINGS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
+import ColorPicker from './ColorPicker.jsx';
+import { CHANNELS, MEETINGS, UNITS } from '../data/constants.js';
 import { arrivals, md, mdw, workdayDiff } from '../engine/dates.js';
 
 // 제품 정보 칸을 누르면 뜨는 수정 창 (새 제품 추가와 같은 모양)
@@ -70,15 +71,7 @@ export default function ProductEditDialog({ product, templates, vendors, product
           </div>
 
           <span>제품 색</span>
-          <div className="row gap8">
-            {PRODUCT_COLORS.map((c) => (
-              <button
-                key={c.id} type="button" aria-label={c.label} aria-pressed={f.color === c.id}
-                className={'swatch' + (f.color === c.id ? ' on' : '')} style={{ background: c.dot }}
-                onClick={() => set({ color: c.id })}
-              />
-            ))}
-          </div>
+          <ColorPicker value={f.color} onChange={(color) => set({ color })} />
         </div>
 
         {gapOpen && (

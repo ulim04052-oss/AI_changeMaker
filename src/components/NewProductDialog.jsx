@@ -3,7 +3,8 @@ import Modal from './Modal.jsx';
 import TypePicker from './TypePicker.jsx';
 import OwnerPicker from './OwnerPicker.jsx';
 import { brandOf } from '../data/people.js';
-import { CHANNELS, KINDS, PRODUCT_COLORS, UNITS } from '../data/constants.js';
+import ColorPicker from './ColorPicker.jsx';
+import { colorOf, CHANNELS, KINDS, UNITS } from '../data/constants.js';
 import { arrivals, full, mdw, stepsFromTemplate } from '../engine/dates.js';
 
 const initialForm = (templates, types, owner) => ({
@@ -88,15 +89,7 @@ export default function NewProductDialog({ templates, vendors, productTypes, onT
               </div>
 
               <span>제품 색</span>
-              <div className="row gap8">
-                {PRODUCT_COLORS.map((c) => (
-                  <button
-                    key={c.id} type="button" aria-label={c.label} aria-pressed={f.color === c.id}
-                    className={'swatch' + (f.color === c.id ? ' on' : '')} style={{ background: c.dot }}
-                    onClick={() => set({ color: c.id })}
-                  />
-                ))}
-              </div>
+              <ColorPicker value={f.color} onChange={(color) => set({ color })} />
             </div>
           </div>
 
@@ -177,7 +170,7 @@ export default function NewProductDialog({ templates, vendors, productTypes, onT
 
         <aside className="preview">
           <div className="row gap8">
-            <span className="dot" style={{ background: PRODUCT_COLORS.find((c) => c.id === f.color).dot }} />
+            <span className="dot" style={{ background: colorOf(f.color).dot }} />
             <b className="grow">미리보기 · 이렇게 달력에 들어가요</b>
           </div>
           <ol className="preview-list">

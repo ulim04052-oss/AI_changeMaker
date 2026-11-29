@@ -45,8 +45,27 @@ export const PRODUCT_COLORS = [
   { id: 'brown', label: '갈색', dot: '#B0705A', tint: '#F4E9E4', ink: '#5A3123' },
   { id: 'olive', label: '올리브', dot: '#8A7B3E', tint: '#F0EDDF', ink: '#463D18' },
   { id: 'gray', label: '회색', dot: '#6B7280', tint: '#ECEDEF', ink: '#2F333A' },
+  { id: 'rose', label: '로즈', dot: '#C2577F', tint: '#F7E6EC', ink: '#6E2440' },
+  { id: 'blue', label: '파랑', dot: '#5B83C4', tint: '#E4ECF7', ink: '#26406B' },
+  { id: 'mustard', label: '머스터드', dot: '#C49A2E', tint: '#F7EFD9', ink: '#5E4710' },
+  { id: 'coral', label: '코랄', dot: '#D9785F', tint: '#F9E8E2', ink: '#6B2E1E' },
+  { id: 'navy', label: '남색', dot: '#3E4F86', tint: '#E3E6F1', ink: '#1E2747' },
+  { id: 'mint', label: '민트', dot: '#4FA88A', tint: '#E2F3EC', ink: '#1F5141' },
+  { id: 'plum', label: '자두', dot: '#8E4E7E', tint: '#F1E5EE', ink: '#46213D' },
+  { id: 'sand', label: '모래', dot: '#A8916C', tint: '#F2EDE4', ink: '#4F4129' },
 ];
-export const colorOf = (id) => PRODUCT_COLORS.find((c) => c.id === id) || PRODUCT_COLORS[0];
+
+// 직접 고른 색('#a1b2c3')에서 연한 바탕색 · 진한 글자색을 만들어요
+const mix = (hex, to, t) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * t));
+  return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
+};
+export const isCustomColor = (id) => typeof id === 'string' && /^#[0-9a-fA-F]{6}$/.test(id);
+export const colorOf = (id) => {
+  if (isCustomColor(id)) return { id, label: '직접 고른 색', dot: id, tint: mix(id, 255, 0.86), ink: mix(id, 0, 0.55) };
+  return PRODUCT_COLORS.find((c) => c.id === id) || PRODUCT_COLORS[0];
+};
 
 export const UNITS = ['영업일', '주', '달'];
 export const MATERIAL_KINDS = ['튜브', '라벨', '단상자'];
