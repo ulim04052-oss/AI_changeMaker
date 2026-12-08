@@ -606,7 +606,7 @@ function sendTestMail() {
 function buildDigests_(today, withWeek) {
   var all = readAll_();
   var products = all.data.products.filter(function (p) { return !p.launch || p.launch >= today; });
-  var weekEnd = addDaysIso_(today, 6);
+  var weekEnd = addDaysIso_(today, 4); // 월요일에만 쓰여요: 이번 주 월~금
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
   var out = [];

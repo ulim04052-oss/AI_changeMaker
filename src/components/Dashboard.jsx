@@ -68,8 +68,11 @@ export default function Dashboard({
 
   // 오늘 · 이번 주 · 알림
   const todayList = events.filter((e) => e.date === today).sort(byDate);
-  const weekEnd = addDays(today, 6);
-  const weekList = events.filter((e) => e.date >= today && e.date <= weekEnd).sort(byDate);
+  // 이번 주 = 오늘이 들어 있는 주의 월~금 (토·일이면 다가오는 월~금)
+  const dow = parse(today).getDay(); // 0 일 ~ 6 토
+  const weekStart = addDays(today, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow);
+  const weekEnd = addDays(weekStart, 4);
+  const weekList = events.filter((e) => e.date >= weekStart && e.date <= weekEnd).sort(byDate);
   const issues = useMemo(() => {
     const out = [];
     prods.forEach((p) => p.materials.forEach((m) => {
@@ -271,7 +274,7 @@ export default function Dashboard({
 
           <section className="card">
             <Fold title="이번 주까지 해야 할 업무" open={open.week} onToggle={() => toggle('week')}
-              right={<span className="muted small">{md(today)} ~ {md(weekEnd)}</span>} />
+              right={<span className="muted small">{md(weekStart)} ~ {md(weekEnd)}</span>} />
             {open.week && weekList.length === 0 && <div className="muted small">이번 주 일정이 없어요.</div>}
             {open.week && <ul className="dash-week">
               {weekList.map((e) => {
