@@ -5,7 +5,7 @@ import OwnerPicker from './OwnerPicker.jsx';
 import { brandOf } from '../data/people.js';
 import ColorPicker from './ColorPicker.jsx';
 import { colorOf, CHANNELS, KINDS, UNITS } from '../data/constants.js';
-import { arrivals, full, mdw, stepsFromTemplate } from '../engine/dates.js';
+import { arrivals, full, mdw, stepsFromTemplate, todayIso } from '../engine/dates.js';
 
 const initialForm = (templates, types, owner) => ({
   name: '',
@@ -13,7 +13,7 @@ const initialForm = (templates, types, owner) => ({
   channel: '올리브영',
   maker: '',
   owner: owner || '',
-  launch: '2027-04-20',
+  launch: todayIso(), // 런칭일 처음 값 = 오늘
   color: 'brown',
   gaps: { finishedN: 1, finishedUnit: '달', materialN: 2, materialUnit: '주' },
   // 기본 부자재: 용기 · 단상자 · 라벨 (업체는 비워 두고 직접 적어요)
