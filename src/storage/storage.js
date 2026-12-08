@@ -60,12 +60,19 @@ export async function loadAll() {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('empty')) {
       return { ...normalize({ ...clone(createMockData()), products: [] }), users: clone(mockUsers), me: MOCK_ME };
     }
-    return { ...normalize(clone(createMockData())), users: clone(mockUsers), me: MOCK_ME };
+    // 주소 끝에 ?viewer 를 붙이면 '보기' 권한 화면을, ?guest 를 붙이면 미등록 계정 안내 화면을 볼 수 있어요.
+    const q = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    if (q.has('guest')) return { notRegistered: true, me: 'guest@company.co.kr', adminContacts: ['배유림'] };
+    const users = clone(mockUsers);
+    if (q.has('viewer')) Object.assign(users[0], { role: '보기', admin: false, viewer: true });
+    return { ...normalize(clone(createMockData())), users, me: MOCK_ME };
   }
   const res = JSON.parse(await call('getData'));
+  // '사용자' 탭에 없는 계정: 데이터 없이 안내 화면만
+  if (res.notRegistered) return { notRegistered: true, me: res.me || '', adminContacts: res.adminContacts || [] };
   revision = res.revision;
   setStatus('saved');
-  return { ...normalize(res.data), users: res.users || [], me: res.me || '' };
+  return { ...normalize(res.data), users: res.users || [], me: res.me || '', meUser: res.meUser || null };
 }
 
 // 팀원 관리 창: 사용자 목록 전체 저장 → 저장된 목록
@@ -79,7 +86,7 @@ export async function registerUser(users, me, name, team) {
   if (storageMode() === 'demo') {
     const old = users.find((u) => u.email.toLowerCase() === me.toLowerCase());
     const rest = users.filter((u) => u !== old);
-    return [...rest, { name, team, email: me, admin: !!old?.admin }];
+    return [...rest, { name, team, email: me, role: old?.role || '편집', admin: !!old?.admin, viewer: !!old?.viewer }];
   }
   return JSON.parse(await call('registerUser', name, team));
 }

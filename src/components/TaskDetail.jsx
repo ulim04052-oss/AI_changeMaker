@@ -31,7 +31,7 @@ export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, 
           <span className="dot" style={{ background: kind.dot }} />{kind.name}
         </span>
         <h2 className={'detail-title' + (ev.done ? ' done-text' : '')}>{ev.label}</h2>
-        {readOnly && <ReadOnlyNote product={product} />}
+        {readOnly && <ReadOnlyNote product={product} reason={readOnly} />}
         {readOnly && ev.editable && ev.done && <span className="tag">완료</span>}
         {canChange && (
           <label className={'done-toggle' + (ev.done ? ' on' : '')}>
@@ -141,11 +141,11 @@ export default function TaskDetail({ ev, product, onBack, onMove, onChangeKind, 
 }
 
 // 다른 사람 제품을 볼 때: 담당자만 고칠 수 있어요
-export function ReadOnlyNote({ product }) {
+export function ReadOnlyNote({ product, reason }) {
   return (
     <div className="readonly-note">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-      <span>보기 전용이에요. 담당자({product.owner})만 고칠 수 있어요.</span>
+      <span>{reason === 'viewer' ? '보기 권한이라 고칠 수 없어요. 필요하면 관리자에게 편집 권한을 부탁해 주세요.' : `보기 전용이에요. 담당자(${product.owner})만 고칠 수 있어요.`}</span>
     </div>
   );
 }

@@ -31,10 +31,17 @@ export function teamMembers(users, me) {
   return list.some((u) => u.name === me.name) ? list : [me, ...list];
 }
 
+// 권한 이름 (시트 '사용자' 탭 '권한' 칸): 보기 / 편집 / 관리자
+export const ROLES = ['보기', '편집', '관리자'];
+export const roleOf = (u) => (u?.admin ? '관리자' : u?.viewer ? '보기' : u?.role || '편집');
+// 새 제품 · 필요 일정 · 작업 유형처럼 "제품 하나"가 아닌 걸 고칠 수 있는지 (보기 권한만 빼고 모두)
+export const canEditShared = (me) => !me?.viewer;
+
 // 고칠 수 있는 제품인지: 담당자에 내 이름이 있거나, 내가 관리자이거나, 담당자가 아직 없을 때
 // (관리자 = 웹앱을 배포한 사람 + 시트 '사용자' 탭 '권한' 칸에 '관리자'라고 적힌 사람)
 export function canEditProduct(p, me) {
   if (!p) return false;
+  if (me?.viewer) return false; // '보기' 권한은 아무것도 못 고쳐요
   const owners = ownersOf(p);
   if (owners.length === 0) return true;
   if (!me) return false;

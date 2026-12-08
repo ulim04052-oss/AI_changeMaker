@@ -23,7 +23,7 @@ import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTe
 import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import { findMe, canEditProduct } from './data/people.js';
+import { findMe, canEditProduct, canEditShared } from './data/people.js';
 import { registerUser, saveUsers } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
 
@@ -64,6 +64,7 @@ export default function App() {
     );
   }
   if (!loaded) return <div className="loading"><span className="muted">구글 시트에서 불러오는 중…</span></div>;
+  if (loaded.data.notRegistered) return <NotRegistered email={loaded.data.me} admins={loaded.data.adminContacts} onRetry={() => load()} />;
   return (
     <CalendarApp
       key={loaded.key}
@@ -107,14 +108,17 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   }, [data]);
 
   const products = data.products;
-  const me = findMe(data.users || [], data.me);
+  const me = findMe(data.users || [], data.me) || data.meUser || null;
+  const viewer = !!me?.viewer; // '보기' 권한: 보기만
+  const admin = !!me?.admin;
+  const sharedOk = canEditShared(me);
   const product = products.find((p) => p.id === selectedId) || products[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
   // 다른 사람 제품은 보기만 (담당자 · 관리자만 고칠 수 있어요)
   const canEdit = (pid) => canEditProduct(products.find((p) => p.id === pid), me);
   const guard = (pid) => {
     if (canEdit(pid)) return true;
-    showToast('이 제품은 담당자만 고칠 수 있어요. 보기만 가능해요.');
+    showToast(viewer ? '보기 권한이라 고칠 수 없어요. 필요하면 관리자에게 편집 권한을 부탁해 주세요.' : '이 제품은 담당자만 고칠 수 있어요. 보기만 가능해요.');
     return false;
   };
 
@@ -263,7 +267,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       };
     });
     const p = {
-      id: pid, name: form.name, type: form.type, channel: form.channel.trim(), maker: form.maker.trim(), owner: form.owner.trim(), color: form.color, launch: form.launch,
+      id: pid, team: me?.team || '', name: form.name, type: form.type, channel: form.channel.trim(), maker: form.maker.trim(), owner: form.owner.trim(), color: form.color, launch: form.launch,
       finishedArrival: arr.finished, materialArrival: arr.material, gaps: form.gaps, materials, memos: [],
     };
     setData((d) => ({
@@ -414,7 +418,10 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     onPrev: () => setView((v) => (v.month === 0 ? { year: v.year - 1, month: 11 } : { ...v, month: v.month - 1 })),
     onNext: () => setView((v) => (v.month === 11 ? { year: v.year + 1, month: 0 } : { ...v, month: v.month + 1 })),
     onToday: () => goToDate(todayIso()),
-    onNew: () => setDialog({ type: 'new' }),
+    onNew: sharedOk ? () => setDialog({ type: 'new' }) : null,
+    canEditShared: sharedOk,
+    isAdmin: admin,
+    roleNote: viewer ? '보기 권한' : null,
     settingsOpen,
     setSettingsOpen,
     lastBackupAt: data.lastBackupAt,
@@ -553,7 +560,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onOpenEvent={(e) => openFromDash({ productId: e.productId, date: e.date, eventId: e.id })}
           onToggleDone={toggleDone}
           canEdit={canEdit}
-          onTeam={() => setDialog({ type: 'team' })}
+          onTeam={admin ? () => setDialog({ type: 'team' }) : null}
           onRegister={async (name, team) => {
             const users = await registerUser(data.users || [], data.me || '', name, team);
             setData((d) => ({ ...d, users }));
@@ -571,8 +578,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
         <Header {...headerProps} />
         <EmptyState
           templates={data.templates}
-          onNew={() => setDialog({ type: 'new' })}
-          onImportFile={pickImportFile}
+          onNew={sharedOk ? () => setDialog({ type: 'new' }) : null}
+          onImportFile={admin ? pickImportFile : null}
         />
         <Notices toast={toast} onUndo={undo} onCloseToast={() => setToast(null)} />
         {dialogs}
@@ -598,7 +605,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               onOffdayPrev={() => proposeMove(banner.stepId, banner.prev)}
               onCancelAsk={() => setBanner(null)}
               onToggleDone={() => toggleDone(detail.id)}
-              readOnly={!canEdit(product.id)}
+              readOnly={viewer ? 'viewer' : !canEdit(product.id)}
               onChangeKind={(k) => guard(product.id) && updateProduct(product.id, (p) => ({
                 ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
               }))}
@@ -611,8 +618,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               product={product}
               products={products}
               onSelect={(id) => { setSelectedId(id); setDetailId(null); setVendor('전체'); }}
-              onNewProduct={() => setDialog({ type: 'new' })}
-              readOnly={!canEdit(product.id)}
+              onNewProduct={sharedOk ? () => setDialog({ type: 'new' }) : null}
+              readOnly={viewer ? 'viewer' : !canEdit(product.id)}
               onEditProduct={() => setDialog({ type: 'editProduct' })}
               onOpenStep={(id) => { const ev = findEvent(products, id); if (ev) openDetail(ev); }}
               onAddMemo={(text, stepId) => addMemo(product.id, text, stepId)}
@@ -647,7 +654,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             hiddenKinds={hiddenKinds}
             onToggleKind={(k) => setHiddenKinds((h) => { const n = new Set(h); n.has(k) ? n.delete(k) : n.add(k); return n; })}
             onShowAllKinds={() => setHiddenKinds(new Set())}
-            onEditKinds={() => setDialog({ type: 'kinds' })}
+            onEditKinds={sharedOk ? () => setDialog({ type: 'kinds' }) : null}
             hiddenProducts={hiddenProducts}
             onToggleProduct={(id) => setHiddenProducts((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; })}
             onShowAllProducts={() => setHiddenProducts(new Set())}
@@ -685,3 +692,20 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   );
 }
 
+
+// '사용자' 탭에 등록되지 않은 계정이 들어왔을 때: 데이터는 하나도 받지 않고 안내만 보여요.
+function NotRegistered({ email, admins, onRetry }) {
+  return (
+    <div className="loading">
+      <div className="card not-registered">
+        <h2 style={{ margin: 0 }}>아직 등록되지 않은 계정이에요</h2>
+        <p className="muted" style={{ margin: 0 }}>
+          제품 일정은 등록된 팀원만 볼 수 있어요. 관리자에게 아래 이메일을 알려 주고 등록을 부탁해 주세요.
+        </p>
+        <div className="strong">{email || '로그인한 회사 계정을 확인하지 못했어요. 회사 구글 계정으로 열었는지 확인해 주세요.'}</div>
+        {admins && admins.length > 0 && <div className="muted small">관리자: {admins.join(', ')}</div>}
+        <button className="btn primary" onClick={onRetry}>등록됐어요, 다시 확인하기</button>
+      </div>
+    </div>
+  );
+}

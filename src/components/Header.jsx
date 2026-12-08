@@ -4,6 +4,7 @@ import { md } from '../engine/dates.js';
 export default function Header({
   onNew, settingsOpen, setSettingsOpen, saveStatus, onRetrySave, onReload,
   lastBackupAt, daysSinceBackup, onTemplates, onKinds, onDashboard, onTeam, onExport, onImportFile,
+  canEditShared = true, isAdmin = true, roleNote = null,
 }) {
   const fileRef = useRef(null);
   return (
@@ -14,6 +15,7 @@ export default function Header({
       </button>
       <div className="brand">제품 일정 캘린더</div>
       <div className="grow" />
+      {roleNote && <span className="role-pill" title="제품을 볼 수만 있어요. 고치려면 관리자에게 편집 권한을 부탁해 주세요.">{roleNote}</span>}
       <SaveStatus status={saveStatus} onRetry={onRetrySave} onReload={onReload} />
       <div className="menu-wrap">
         <button className="btn" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
@@ -22,14 +24,14 @@ export default function Header({
         </button>
         {settingsOpen && (
           <div className="menu settings-menu" role="menu">
-            <button role="menuitem" className="menu-item" onClick={onTemplates}>부자재 필요 일정 관리</button>
-            <button role="menuitem" className="menu-item" onClick={onKinds}>작업 유형 관리</button>
-            <button role="menuitem" className="menu-item" onClick={onTeam}>팀원 관리</button>
+            {canEditShared && <button role="menuitem" className="menu-item" onClick={onTemplates}>부자재 필요 일정 관리</button>}
+            {canEditShared && <button role="menuitem" className="menu-item" onClick={onKinds}>작업 유형 관리</button>}
+            {isAdmin && <button role="menuitem" className="menu-item" onClick={onTeam}>팀원 관리</button>}
             <button role="menuitem" className="menu-item" disabled>업체 목록 <span className="soon">준비 중</span></button>
             <button role="menuitem" className="menu-item" disabled>보관한 제품 <span className="soon">준비 중</span></button>
             <div className="menu-sep" />
             <button role="menuitem" className="menu-item strong" onClick={onExport}>백업 파일로 내보내기</button>
-            <button role="menuitem" className="menu-item" onClick={() => fileRef.current?.click()}>백업 파일 불러오기</button>
+            {isAdmin && <button role="menuitem" className="menu-item" onClick={() => fileRef.current?.click()}>백업 파일 불러오기</button>}
             <div className="menu-note">
               {lastBackupAt ? `마지막 백업: ${md(lastBackupAt)} (${daysSinceBackup === 0 ? '오늘' : daysSinceBackup + '일 전'})` : '아직 백업한 적 없어요'}
             </div>
@@ -40,7 +42,7 @@ export default function Header({
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = ''; }}
         />
       </div>
-      <button className="btn primary" onClick={onNew}>+ 새 제품</button>
+      {onNew && <button className="btn primary" onClick={onNew}>+ 새 제품</button>}
     </header>
   );
 }

@@ -61,7 +61,7 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
         })}
         <span className="grow" />
         {anyHidden && <button type="button" className="btn sm" onClick={onShowAllKinds}>모두 보기</button>}
-        <button type="button" className="btn sm" onClick={onEditKinds}>유형 편집</button>
+        {onEditKinds && <button type="button" className="btn sm" onClick={onEditKinds}>유형 편집</button>}
       </div>
     </>
   );
