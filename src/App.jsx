@@ -142,7 +142,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     const next = { ...s, [k]: !s[k] };
     return next.mine || next.team ? next : s; // 둘 다 끄지는 못해요
   });
-  const product = pool.find((p) => p.id === selectedId) || pool[0] || products.find((p) => p.id === selectedId) || products[0] || null;
+  // 켜 둔 제품(내 제품 / 팀원 제품) 안에서만 고르고, 없으면 비워 둬요
+  const product = pool.find((p) => p.id === selectedId) || pool[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
   // 다른 사람 제품은 보기만 (담당자 · 관리자만 고칠 수 있어요)
   const canEdit = (pid) => canEditProduct(products.find((p) => p.id === pid), me);
@@ -623,7 +624,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     );
   }
 
-  if (!product) {
+  if (products.length === 0) {
     return (
       <div className="app">
         {previewBar}
@@ -645,7 +646,16 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       <Header {...headerProps} />
       <div className="layout">
         <aside className="sidebar">
-          {detail ? (
+          {!product ? (
+            <section className="card col gap10 no-mine">
+              <h3 className="card-title">{show.mine && !show.team ? '아직 내 제품이 없어요' : '보여 줄 제품이 없어요'}</h3>
+              <p className="muted small" style={{ margin: 0 }}>
+                {show.mine && !show.team ? '담당자 칸에 내 이름이 들어간 제품이 여기에 보여요.' : '위쪽에서 보여 줄 제품을 켜 주세요.'}
+              </p>
+              {!show.team && <button className="btn" onClick={() => toggleShow('team')}>팀원 제품 보기</button>}
+              {sharedOk && <button className="btn primary" onClick={() => setDialog({ type: 'new' })}>+ 새 제품 만들기</button>}
+            </section>
+          ) : detail ? (
             <TaskDetail
               ev={detail}
               product={product}

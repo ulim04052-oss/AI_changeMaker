@@ -113,6 +113,7 @@ export const MOCK_ME = 'name@company.co.kr';
 export const mockUsers = [
   { name: '배유림', team: '뉴비즈디자인팀', email: MOCK_ME, role: '관리자', admin: true },
   { name: '김팀원', team: '뉴비즈디자인팀', email: 'member@company.co.kr' },
+  { name: '최신입', team: '뉴비즈디자인팀', email: 'rookie@company.co.kr' },
   { name: '박다른', team: '마케팅팀', email: 'other@company.co.kr' },
   { name: '새팀원', team: '마케팅팀', email: 'new@company.co.kr', role: '대기', pending: true },
 ];

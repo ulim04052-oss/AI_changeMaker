@@ -22,7 +22,7 @@ export default function CalendarToolbar({ scope, setScope, vendor, setVendor, ve
         <div className="toolbar-center">{center}</div>
         <div className="toolbar-right">{right}</div>
       </div>
-      {!one && (
+      {!one && products.length > 0 && (
         <div className="legend" role="group" aria-label="제품 골라 보기">
           {products.map((p) => {
             const c = colorOf(p.color);
