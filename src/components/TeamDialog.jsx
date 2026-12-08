@@ -24,7 +24,7 @@ export default function TeamDialog({ users, meEmail, isAdmin, onClose, onSave })
   return (
     <Modal title="팀원 관리" hint="시트의 '사용자' 탭에 저장돼요" onClose={onClose} width={760}>
       <div className="modal-body col gap8">
-        <div className="team-grid head"><span>이름</span><span>팀</span><span>회사 이메일 (없으면 비워도 돼요)</span><span title="보기: 보기만 · 편집: 내가 담당인 제품 수정 · 관리자: 모든 팀 보기·수정">권한</span><span /></div>
+        <div className="team-grid head"><span>이름</span><span>팀</span><span>회사 이메일</span><span title="보기: 보기만 · 편집: 내가 담당인 제품 수정 · 관리자: 모든 팀 보기·수정">권한</span><span /></div>
         {list.some((u) => u.role === '대기') && (
           <div className="note-box">
             <b>승인 기다리는 사람 {list.filter((u) => u.role === '대기').length}명</b> · 팀이 맞는지 보고 [승인]을 누른 뒤 <b>저장</b>하세요. 지우려면 권한을 다른 걸로 바꾼 뒤 × 를 눌러요.
