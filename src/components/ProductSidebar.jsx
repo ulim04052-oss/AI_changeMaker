@@ -47,8 +47,8 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
                 <span className="muted small">런칭 {mdw(p.launch).split(' ')[0]}</span>
               </button>
             ))}
-            <div className="menu-sep" />
-            <button className="menu-item strong" onClick={() => { setMenuOpen(false); onNewProduct(); }}>+ 새 제품 추가</button>
+            {onNewProduct && <div className="menu-sep" />}
+            {onNewProduct && <button className="menu-item strong" onClick={() => { setMenuOpen(false); onNewProduct(); }}>+ 새 제품 추가</button>}
           </div>
         )}
       </div>
@@ -58,7 +58,7 @@ export default function ProductSidebar({ product, products, onSelect, onNewProdu
           <h3 className="card-title grow">제품 정보</h3>
           {!readOnly && <button type="button" className="btn sm ghost" onClick={onEditProduct}>수정</button>}
         </div>
-        {readOnly && <ReadOnlyNote product={product} />}
+        {readOnly && <ReadOnlyNote product={product} reason={readOnly} />}
         <dl className="info-grid bold-labels">
           <dt>담당</dt><dd>{product.owner || <span className="muted">미정</span>}</dd>
           {brandOf(product) && (<><dt>브랜드</dt><dd>{brandOf(product)}</dd></>)}

@@ -7,6 +7,7 @@
 // 화면 코드는 어느 모드인지 몰라도 돼요. 이 파일만 바꾸면 저장 장소를 바꿀 수 있어요.
 import { createMockData, mockTemplates, mockUsers, MOCK_ME } from '../data/mockData.js';
 import { DEFAULT_KINDS, PRODUCT_TYPES } from '../data/constants.js';
+import { teamProducts } from '../data/people.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -54,18 +55,43 @@ function normalize(data) {
   };
 }
 
-export async function loadAll() {
+// 관리자 "다른 사람으로 보기" 중이면 저장하지 않아요.
+let previewing = false;
+
+export async function loadAll(asEmail) {
+  previewing = !!asEmail;
+  if (asEmail) return loadAs(asEmail);
   if (storageMode() === 'demo') {
     // 주소 끝에 ?empty 를 붙이면 "제품이 하나도 없는 첫 화면"을 볼 수 있어요.
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('empty')) {
       return { ...normalize({ ...clone(createMockData()), products: [] }), users: clone(mockUsers), me: MOCK_ME };
     }
-    return { ...normalize(clone(createMockData())), users: clone(mockUsers), me: MOCK_ME };
+    // 주소 끝에 ?viewer 를 붙이면 '보기' 권한 화면을, ?guest 를 붙이면 미등록 계정 안내 화면을 볼 수 있어요.
+    const q = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    if (q.has('guest')) return { notRegistered: true, me: 'guest@company.co.kr', adminContacts: ['배유림'] };
+    const users = clone(mockUsers);
+    if (q.has('viewer')) Object.assign(users[0], { role: '보기', admin: false, viewer: true });
+    return { ...normalize(clone(createMockData())), users, me: MOCK_ME };
   }
   const res = JSON.parse(await call('getData'));
+  // '사용자' 탭에 없는 계정: 데이터 없이 안내 화면만
+  if (res.notRegistered) return { notRegistered: true, me: res.me || '', adminContacts: res.adminContacts || [] };
   revision = res.revision;
   setStatus('saved');
-  return { ...normalize(res.data), users: res.users || [], me: res.me || '' };
+  return { ...normalize(res.data), users: res.users || [], me: res.me || '', meUser: res.meUser || null };
+}
+
+async function loadAs(email) {
+  if (storageMode() === 'demo') {
+    const all = normalize(clone(createMockData()));
+    const target = mockUsers.find((u) => u.email.toLowerCase() === email.toLowerCase());
+    if (!target) return { notRegistered: true, me: email, adminContacts: ['배유림'], viewAs: true };
+    const users = clone(mockUsers).filter((u) => u.team === target.team);
+    return { ...all, products: teamProducts(all.products, users, target), users, me: target.email, meUser: target, viewAs: true };
+  }
+  const res = JSON.parse(await call('getDataAs', email));
+  if (res.notRegistered) return { notRegistered: true, me: res.me || email, adminContacts: res.adminContacts || [], viewAs: true };
+  return { ...normalize(res.data), users: res.users || [], me: res.me || '', meUser: res.meUser || null, viewAs: true };
 }
 
 // 팀원 관리 창: 사용자 목록 전체 저장 → 저장된 목록
@@ -79,14 +105,14 @@ export async function registerUser(users, me, name, team) {
   if (storageMode() === 'demo') {
     const old = users.find((u) => u.email.toLowerCase() === me.toLowerCase());
     const rest = users.filter((u) => u !== old);
-    return [...rest, { name, team, email: me, admin: !!old?.admin }];
+    return [...rest, { name, team, email: me, role: old?.role || '편집', admin: !!old?.admin, viewer: !!old?.viewer }];
   }
   return JSON.parse(await call('registerUser', name, team));
 }
 
 // 팀원이 그사이 바꿨는지 확인 (창으로 돌아올 때 씀)
 export async function hasRemoteChanges() {
-  if (storageMode() === 'demo' || pending || inFlight) return false;
+  if (storageMode() === 'demo' || previewing || pending || inFlight) return false;
   const rev = await call('getRevision');
   return String(rev) !== String(revision);
 }
@@ -98,7 +124,7 @@ let timer = null;
 let inFlight = false;
 
 export function saveAll(data) {
-  if (storageMode() === 'demo') return;
+  if (storageMode() === 'demo' || previewing) return;
   pending = data;
   setStatus('saving');
   clearTimeout(timer);

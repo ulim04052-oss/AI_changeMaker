@@ -23,9 +23,10 @@ import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTe
 import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import { findMe, canEditProduct } from './data/people.js';
+import { findMe, canEditProduct, canEditShared } from './data/people.js';
 import { registerUser, saveUsers } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
+import ViewAsDialog, { ViewAsBanner } from './components/ViewAsDialog.jsx';
 
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
@@ -37,10 +38,12 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState({ state: 'demo' });
   // 'dashboard' = 첫 화면, 'calendar' = 큰 달력 (다시 불러와도 보던 화면 유지)
   const [page, setPage] = useState('dashboard');
+  // 관리자 "다른 사람으로 보기": { email, name } 이면 그 사람 화면으로 보여요 (저장 안 됨)
+  const [viewAs, setViewAs] = useState(null);
 
-  const load = (note) => {
+  const load = (note, as = null) => {
     setError(null);
-    loadAll()
+    loadAll(as?.email)
       .then((data) => setLoaded((x) => ({ data, key: (x?.key || 0) + 1, note })))
       .catch((e) => setError(e.message || String(e)));
   };
@@ -64,6 +67,16 @@ export default function App() {
     );
   }
   if (!loaded) return <div className="loading"><span className="muted">구글 시트에서 불러오는 중…</span></div>;
+  const startViewAs = (u) => { setViewAs(u); setLoaded(null); setPage('dashboard'); load(`${u.name}님 화면으로 보고 있어요.`, u); };
+  const exitViewAs = () => { setViewAs(null); setLoaded(null); load('내 화면으로 돌아왔어요.'); };
+  if (loaded.data.notRegistered) {
+    return (
+      <>
+        {viewAs && <ViewAsBanner who={viewAs} onExit={exitViewAs} />}
+        <NotRegistered email={loaded.data.me} admins={loaded.data.adminContacts} onRetry={() => load(null, viewAs)} preview={!!viewAs} />
+      </>
+    );
+  }
   return (
     <CalendarApp
       key={loaded.key}
@@ -72,12 +85,15 @@ export default function App() {
       saveStatus={saveStatus}
       page={page}
       setPage={setPage}
-      onReload={() => load('최신 내용을 다시 불러왔어요.')}
+      onReload={() => load('최신 내용을 다시 불러왔어요.', viewAs)}
+      viewAs={viewAs}
+      onViewAs={startViewAs}
+      onExitViewAs={exitViewAs}
     />
   );
 }
 
-function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onReload }) {
+function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onReload, viewAs, onViewAs, onExitViewAs }) {
   const [data, setData] = useState(initialData);
   setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
   const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
@@ -107,14 +123,17 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   }, [data]);
 
   const products = data.products;
-  const me = findMe(data.users || [], data.me);
+  const me = findMe(data.users || [], data.me) || data.meUser || null;
+  const viewer = !!me?.viewer; // '보기' 권한: 보기만
+  const admin = !!me?.admin;
+  const sharedOk = canEditShared(me);
   const product = products.find((p) => p.id === selectedId) || products[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
   // 다른 사람 제품은 보기만 (담당자 · 관리자만 고칠 수 있어요)
   const canEdit = (pid) => canEditProduct(products.find((p) => p.id === pid), me);
   const guard = (pid) => {
     if (canEdit(pid)) return true;
-    showToast('이 제품은 담당자만 고칠 수 있어요. 보기만 가능해요.');
+    showToast(viewer ? '보기 권한이라 고칠 수 없어요. 필요하면 관리자에게 편집 권한을 부탁해 주세요.' : '이 제품은 담당자만 고칠 수 있어요. 보기만 가능해요.');
     return false;
   };
 
@@ -263,7 +282,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       };
     });
     const p = {
-      id: pid, name: form.name, type: form.type, channel: form.channel.trim(), maker: form.maker.trim(), owner: form.owner.trim(), color: form.color, launch: form.launch,
+      id: pid, team: me?.team || '', name: form.name, type: form.type, channel: form.channel.trim(), maker: form.maker.trim(), owner: form.owner.trim(), color: form.color, launch: form.launch,
       finishedArrival: arr.finished, materialArrival: arr.material, gaps: form.gaps, materials, memos: [],
     };
     setData((d) => ({
@@ -414,7 +433,10 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     onPrev: () => setView((v) => (v.month === 0 ? { year: v.year - 1, month: 11 } : { ...v, month: v.month - 1 })),
     onNext: () => setView((v) => (v.month === 11 ? { year: v.year + 1, month: 0 } : { ...v, month: v.month + 1 })),
     onToday: () => goToDate(todayIso()),
-    onNew: () => setDialog({ type: 'new' }),
+    onNew: sharedOk ? () => setDialog({ type: 'new' }) : null,
+    canEditShared: sharedOk,
+    isAdmin: admin,
+    roleNote: viewer ? '보기 권한' : null,
     settingsOpen,
     setSettingsOpen,
     lastBackupAt: data.lastBackupAt,
@@ -422,6 +444,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     onTemplates: () => { setSettingsOpen(false); setDialog({ type: 'templates' }); },
     onDashboard: () => { setDetailId(null); setBanner(null); setPage('dashboard'); },
     onTeam: () => { setSettingsOpen(false); setDialog({ type: 'team' }); },
+    onViewAs: admin && !viewAs ? () => { setSettingsOpen(false); setDialog({ type: 'viewAs' }); } : null,
     onKinds: () => { setSettingsOpen(false); setDialog({ type: 'kinds' }); },
     onExport: doExport,
     onImportFile: pickImportFile,
@@ -470,6 +493,13 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             setDialog(null);
             showToast(`팀원 목록을 저장했어요. (${users.length}명)`);
           }}
+        />
+      )}
+      {dialog?.type === 'viewAs' && (
+        <ViewAsDialog
+          users={(data.users || []).filter((u) => u.email && u.email.toLowerCase() !== (data.me || '').toLowerCase())}
+          onClose={() => setDialog(null)}
+          onPick={(u) => { setDialog(null); onViewAs({ email: u.email, name: u.name }); }}
         />
       )}
       {dialog?.type === 'kinds' && (
@@ -535,9 +565,12 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     window.scrollTo(0, 0);
   };
 
+  const previewBar = viewAs ? <ViewAsBanner who={viewAs} onExit={onExitViewAs} /> : null;
+
   if (page === 'dashboard') {
     return (
       <>
+        {previewBar}
         <Dashboard
           products={products}
           users={data.users || []}
@@ -553,7 +586,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onOpenEvent={(e) => openFromDash({ productId: e.productId, date: e.date, eventId: e.id })}
           onToggleDone={toggleDone}
           canEdit={canEdit}
-          onTeam={() => setDialog({ type: 'team' })}
+          onTeam={admin ? () => setDialog({ type: 'team' }) : null}
+          onViewAs={headerProps.onViewAs}
           onRegister={async (name, team) => {
             const users = await registerUser(data.users || [], data.me || '', name, team);
             setData((d) => ({ ...d, users }));
@@ -568,11 +602,12 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   if (!product) {
     return (
       <div className="app">
+        {previewBar}
         <Header {...headerProps} />
         <EmptyState
           templates={data.templates}
-          onNew={() => setDialog({ type: 'new' })}
-          onImportFile={pickImportFile}
+          onNew={sharedOk ? () => setDialog({ type: 'new' }) : null}
+          onImportFile={admin ? pickImportFile : null}
         />
         <Notices toast={toast} onUndo={undo} onCloseToast={() => setToast(null)} />
         {dialogs}
@@ -582,6 +617,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 
   return (
     <div className="app">
+      {previewBar}
       <Header {...headerProps} />
       <div className="layout">
         <aside className="sidebar">
@@ -598,7 +634,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               onOffdayPrev={() => proposeMove(banner.stepId, banner.prev)}
               onCancelAsk={() => setBanner(null)}
               onToggleDone={() => toggleDone(detail.id)}
-              readOnly={!canEdit(product.id)}
+              readOnly={viewer ? 'viewer' : !canEdit(product.id)}
               onChangeKind={(k) => guard(product.id) && updateProduct(product.id, (p) => ({
                 ...p, materials: p.materials.map((m) => ({ ...m, steps: m.steps.map((s) => (s.id === detail.id ? { ...s, kind: k } : s)) })),
               }))}
@@ -611,8 +647,8 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
               product={product}
               products={products}
               onSelect={(id) => { setSelectedId(id); setDetailId(null); setVendor('전체'); }}
-              onNewProduct={() => setDialog({ type: 'new' })}
-              readOnly={!canEdit(product.id)}
+              onNewProduct={sharedOk ? () => setDialog({ type: 'new' }) : null}
+              readOnly={viewer ? 'viewer' : !canEdit(product.id)}
               onEditProduct={() => setDialog({ type: 'editProduct' })}
               onOpenStep={(id) => { const ev = findEvent(products, id); if (ev) openDetail(ev); }}
               onAddMemo={(text, stepId) => addMemo(product.id, text, stepId)}
@@ -647,7 +683,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             hiddenKinds={hiddenKinds}
             onToggleKind={(k) => setHiddenKinds((h) => { const n = new Set(h); n.has(k) ? n.delete(k) : n.add(k); return n; })}
             onShowAllKinds={() => setHiddenKinds(new Set())}
-            onEditKinds={() => setDialog({ type: 'kinds' })}
+            onEditKinds={sharedOk ? () => setDialog({ type: 'kinds' }) : null}
             hiddenProducts={hiddenProducts}
             onToggleProduct={(id) => setHiddenProducts((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; })}
             onShowAllProducts={() => setHiddenProducts(new Set())}
@@ -685,3 +721,20 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   );
 }
 
+
+// '사용자' 탭에 등록되지 않은 계정이 들어왔을 때: 데이터는 하나도 받지 않고 안내만 보여요.
+function NotRegistered({ email, admins, onRetry, preview }) {
+  return (
+    <div className="loading">
+      <div className="card not-registered">
+        <h2 style={{ margin: 0 }}>아직 등록되지 않은 계정이에요</h2>
+        <p className="muted" style={{ margin: 0 }}>
+          제품 일정은 등록된 팀원만 볼 수 있어요. 관리자에게 아래 이메일을 알려 주고 등록을 부탁해 주세요.
+        </p>
+        <div className="strong">{email || '로그인한 회사 계정을 확인하지 못했어요. 회사 구글 계정으로 열었는지 확인해 주세요.'}</div>
+        {admins && admins.length > 0 && <div className="muted small">관리자: {admins.join(', ')}</div>}
+        {!preview && <button className="btn primary" onClick={onRetry}>등록됐어요, 다시 확인하기</button>}
+      </div>
+    </div>
+  );
+}

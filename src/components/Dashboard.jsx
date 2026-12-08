@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { colorOf } from '../data/constants.js';
 import { allEvents, shortName } from '../data/selectors.js';
 import { holidayName, md, mdw, parse, toIso, weekday } from '../engine/dates.js';
-import { brandOf, myProducts, ownersOf, teamMembers, teamProducts } from '../data/people.js';
+import { brandOf, myProducts, ownersOf, roleOf, teamMembers, teamProducts } from '../data/people.js';
 import { BRANDS } from '../data/constants.js';
 import { SaveStatus } from './Header.jsx';
 
@@ -12,7 +12,7 @@ const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
 // 첫 화면: 나의/팀의 제품 일정 한눈에 보기
 export default function Dashboard({
   products, users, meEmail, me, today, initialView, saveStatus, onRetrySave, onReload,
-  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam, canEdit = () => true,
+  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam, onViewAs = null, canEdit = () => true,
 }) {
   const [scope, setScope] = useState('mine');
   const [filter, setFilter] = useState(null); // 팀 보기 안에서: { kind: 'member' | 'brand', name }
@@ -126,9 +126,9 @@ export default function Dashboard({
               <>
                 <div className="avatar" aria-hidden="true">{me.name.slice(0, 1)}</div>
                 <div className="strong dash-me-name">{me.name}</div>
-                <div className="muted">{me.team || '팀 미정'}</div>
+                <div className="muted">{me.team || '팀 미정'} · {roleOf(me)}</div>
                 <div className="muted small dash-email">{me.email}</div>
-                <button className="btn sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => setEditingMe(true)}>내 정보 수정</button>
+                {onTeam && <button className="btn sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => setEditingMe(true)}>내 정보 수정</button>}
               </>
             ) : (
               <MeForm me={me} email={meEmail} onCancel={me ? () => setEditingMe(false) : null}
@@ -161,8 +161,9 @@ export default function Dashboard({
                 ))}
               </div>
             )}
-            <div className="menu-sep" />
-            <button className="menu-item" onClick={onTeam}>팀원 관리</button>
+            {onTeam && <div className="menu-sep" />}
+            {onTeam && <button className="menu-item" onClick={onTeam}>팀원 관리</button>}
+            {onViewAs && <button className="menu-item" onClick={onViewAs}>다른 사람 화면으로 보기</button>}
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
         </aside>
