@@ -511,3 +511,192 @@ function saveUsers(json) {
   }
   return JSON.stringify(readUsers_().map(publicUser_));
 }
+
+// =====================================================================
+// 일정 알림 메일
+//  - 평일(공휴일 빼고) 아침 9시쯤, 제품 담당자에게 한 사람당 한 통씩 보내요.
+//  - 들어가는 것: 🔴 지난 일정(완료 안 됨) · 🟡 뒤 일정이 밀릴 수 있음 · 오늘 할 일
+//    월요일에는 '이번 주 할 일'도 같이 들어가요.
+//  - 알릴 게 하나도 없는 사람에게는 보내지 않아요.
+//  - 런칭일이 지난 제품(끝난 제품)은 빼요.
+//  - 메일은 이 스크립트를 설치한 사람(setupMailTrigger를 실행한 사람)의 메일 주소로 나가요.
+//
+// 처음 한 번: 함수 목록에서 setupMailTrigger 를 골라 ▶ 실행 → 권한 허용
+// 미리보기: sendTestMail 을 ▶ 실행하면, 모든 사람의 메일 내용을 한 통에 모아 나에게만 보내요.
+// 그만 보내기: stopMailTrigger 를 ▶ 실행
+// =====================================================================
+
+var MAIL_TZ = 'Asia/Seoul';
+var MAIL_HOUR = 9;
+
+// 한국 공휴일 (화면의 달력과 같은 목록). 해가 바뀌면 여기에 더 적어 주세요.
+var MAIL_HOLIDAYS = {
+  '2026-01-01': 1, '2026-02-16': 1, '2026-02-17': 1, '2026-02-18': 1, '2026-03-01': 1, '2026-03-02': 1,
+  '2026-05-05': 1, '2026-05-24': 1, '2026-05-25': 1, '2026-06-03': 1, '2026-06-06': 1, '2026-08-15': 1,
+  '2026-08-17': 1, '2026-09-24': 1, '2026-09-25': 1, '2026-09-26': 1, '2026-10-03': 1, '2026-10-05': 1,
+  '2026-10-09': 1, '2026-12-25': 1,
+  '2027-01-01': 1, '2027-02-06': 1, '2027-02-07': 1, '2027-02-08': 1, '2027-02-09': 1, '2027-03-01': 1,
+  '2027-05-05': 1, '2027-05-13': 1, '2027-06-06': 1, '2027-08-15': 1, '2027-08-16': 1, '2027-09-14': 1,
+  '2027-09-15': 1, '2027-09-16': 1, '2027-10-03': 1, '2027-10-04': 1, '2027-10-09': 1, '2027-10-11': 1,
+  '2027-12-25': 1, '2027-12-27': 1,
+};
+
+// 처음 한 번 실행: 매일 아침 9시쯤 sendDailyDigest 가 저절로 돌게 예약해요. (여러 번 눌러도 하나만 남아요)
+function setupMailTrigger() {
+  stopMailTrigger_();
+  ScriptApp.newTrigger('sendDailyDigest').timeBased().everyDays(1).atHour(MAIL_HOUR).inTimezone(MAIL_TZ).create();
+  try {
+    SpreadsheetApp.getActive().toast('평일 아침 9시쯤 담당자에게 일정 알림 메일이 가요.', '알림 메일 켜짐', 8);
+  } catch (e) { /* 편집기에서 바로 실행하면 토스트가 안 보일 수 있어요 */ }
+}
+
+// 알림 메일 그만 보내기
+function stopMailTrigger() {
+  stopMailTrigger_();
+  try { SpreadsheetApp.getActive().toast('알림 메일 예약을 지웠어요.', '알림 메일 꺼짐', 8); } catch (e) {}
+}
+
+function stopMailTrigger_() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'sendDailyDigest') ScriptApp.deleteTrigger(t);
+  });
+}
+
+// 예약된 시간에 저절로 불려요. 주말 · 공휴일은 쉬어요. 같은 날 두 번 보내지 않아요.
+function sendDailyDigest() {
+  var today = Utilities.formatDate(new Date(), MAIL_TZ, 'yyyy-MM-dd');
+  if (!isWorkday_(today)) return;
+  if (getSetting_('lastMailDate') === today) return;
+  var monday = dow_(today) === 1;
+  var digests = buildDigests_(today, monday);
+  digests.forEach(function (d) {
+    try {
+      MailApp.sendEmail({ to: d.user.email, subject: d.subject, htmlBody: d.html, name: '제품 일정 캘린더' });
+    } catch (e) {
+      console.error('메일 실패: ' + d.user.email + ' ' + e);
+    }
+  });
+  setSetting_('lastMailDate', today);
+  console.log('알림 메일 ' + digests.length + '통 보냄 (' + today + ')');
+}
+
+// 미리보기: 오늘 보낼 메일(월요일 '이번 주 할 일' 포함)을 전부 모아서 실행한 사람에게만 한 통으로 보내요.
+function sendTestMail() {
+  var to = myEmail_() || deployerEmail_();
+  var today = Utilities.formatDate(new Date(), MAIL_TZ, 'yyyy-MM-dd');
+  var digests = buildDigests_(today, true);
+  var note = isWorkday_(today) ? '' : '<p style="color:#9a6b00">※ 오늘은 주말 또는 공휴일이라 실제로는 메일이 나가지 않아요.</p>';
+  var body;
+  if (!digests.length) {
+    body = '<p>오늘은 알릴 일정이 있는 담당자가 없어요. 그래서 실제로는 아무에게도 메일이 가지 않아요.</p>' + note;
+  } else {
+    body = '<p style="font-size:14px">미리보기예요. 실제로는 아래 <b>' + digests.length + '명</b>에게 각자 한 통씩 가요. ' +
+      '(이번 주 할 일은 월요일에만 들어가요)</p>' + note +
+      digests.map(function (d) {
+        return '<div style="border-top:3px solid #ddd;margin-top:28px;padding-top:12px">' +
+          '<div style="color:#888;font-size:12px">받는 사람: ' + esc_(d.user.name) + ' &lt;' + esc_(d.user.email) + '&gt;<br>제목: ' + esc_(d.subject) + '</div>' +
+          d.html + '</div>';
+      }).join('');
+  }
+  MailApp.sendEmail({ to: to, subject: '[미리보기] 제품 일정 알림 메일', htmlBody: body, name: '제품 일정 캘린더' });
+  console.log('미리보기 메일을 ' + to + ' 로 보냈어요. (받을 사람 ' + digests.length + '명)');
+}
+
+// ---------- 메일 내용 만들기 ----------
+function buildDigests_(today, withWeek) {
+  var all = readAll_();
+  var products = all.data.products.filter(function (p) { return !p.launch || p.launch >= today; });
+  var weekEnd = addDaysIso_(today, 6);
+  var url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  var out = [];
+  all.users.forEach(function (u) {
+    if (!u.email || u.pending || !u.name) return;
+    var mine = products.filter(function (p) { return ownersOf_(p).indexOf(u.name) >= 0; });
+    var red = [], yellow = [], todayList = [], weekList = [];
+    mine.forEach(function (p) {
+      var pname = p.name;
+      p.materials.forEach(function (m) {
+        var steps = m.steps.slice().sort(byDate_);
+        var late = steps.filter(function (s) { return s.date && s.date < today && !s.done; });
+        late.forEach(function (s) {
+          red.push({ date: s.date, text: pname + ' · ' + m.name + ' · ' + s.name, extra: mdw_(s.date) + ' · ' + daysBetween_(s.date, today) + '일 지남' });
+        });
+        if (late.length) {
+          var after = steps.filter(function (s) { return s.date && s.date >= today && !s.done; });
+          if (after.length) {
+            yellow.push({ date: after[0].date, text: pname + ' · ' + m.name,
+              extra: '‘' + late[0].name + '’이 끝나지 않으면 뒤 일정 ' + after.length + '개(' + after[0].name + ' ' + md_(after[0].date) + '부터)가 밀릴 수 있어요' });
+          }
+        }
+      });
+      mailEvents_(p).forEach(function (e) {
+        if (e.done || !e.date) return;
+        if (e.date === today) todayList.push({ date: e.date, text: pname + ' · ' + e.label, extra: '' });
+        else if (withWeek && e.date > today && e.date <= weekEnd) weekList.push({ date: e.date, text: pname + ' · ' + e.label, extra: mdw_(e.date) });
+      });
+    });
+    if (!red.length && !yellow.length && !todayList.length && !weekList.length) return;
+    [red, yellow, todayList, weekList].forEach(function (l) { l.sort(byDate_); });
+
+    var bits = [];
+    if (red.length) bits.push('지난 일정 ' + red.length);
+    if (yellow.length) bits.push('밀릴 수 있음 ' + yellow.length);
+    if (todayList.length) bits.push('오늘 ' + todayList.length);
+    if (weekList.length) bits.push('이번 주 ' + weekList.length);
+    var subject = '[제품 일정] ' + mdw_(today) + ' 알림 · ' + bits.join(' · ');
+
+    var html = '<div style="font-family:-apple-system,\'Apple SD Gothic Neo\',\'Malgun Gothic\',sans-serif;color:#222;max-width:640px">' +
+      '<p style="font-size:15px">' + esc_(u.name) + '님, 오늘(' + mdw_(today) + ') 확인할 일정이에요.</p>' +
+      section_('🔴 지난 일정 (아직 완료 안 됨)', '#c0392b', red) +
+      section_('🟡 뒤 일정이 밀릴 수 있어요', '#b7791f', yellow) +
+      section_('📌 오늘 할 일', '#2f6f4f', todayList) +
+      section_('🗓 이번 주 할 일 (오늘 빼고 ~' + md_(weekEnd) + ')', '#3b5b8a', weekList) +
+      (url ? '<p style="margin-top:20px"><a href="' + url + '" style="background:#2f6f4f;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none">캘린더 열기</a></p>' : '') +
+      '<p style="color:#999;font-size:12px;margin-top:20px">일을 끝냈으면 캘린더에서 완료 체크를 해 주세요. 그러면 다음 메일부터 빠져요.<br>' +
+      '내가 담당인 제품만 들어가요. 평일 아침 9시쯤 한 번 와요.</p></div>';
+    out.push({ user: u, subject: subject, html: html });
+  });
+  return out;
+}
+
+// 메일에 넣을 한 제품의 일정들 (부자재 일정 + 회의 + 입고일 + 런칭). 화면의 productEvents와 같은 범위.
+function mailEvents_(p) {
+  var list = [];
+  p.materials.forEach(function (m) {
+    m.steps.forEach(function (s) { list.push({ date: s.date, done: s.done, label: m.name + ' · ' + s.name }); });
+  });
+  var meetings = p.meetings || {};
+  ['컨셉회의', '개발회의'].forEach(function (n) { if (meetings[n]) list.push({ date: meetings[n], done: false, label: n }); });
+  list.push({ date: p.materialArrival, done: false, label: '부자재 입고 (공통)' });
+  list.push({ date: p.finishedArrival, done: false, label: '완제품 입고' });
+  list.push({ date: p.launch, done: false, label: '런칭' });
+  return list;
+}
+
+function section_(title, color, items) {
+  if (!items.length) return '';
+  return '<h3 style="font-size:14px;color:' + color + ';margin:18px 0 6px">' + title + ' · ' + items.length + '</h3>' +
+    '<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7">' +
+    items.map(function (i) {
+      return '<li>' + esc_(i.text) + (i.extra ? ' <span style="color:#888">— ' + esc_(i.extra) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+}
+
+// ---------- 날짜 도우미 (yyyy-MM-dd 글자로 계산) ----------
+function isoToUtc_(iso) {
+  var a = String(iso).split('-');
+  return Date.UTC(+a[0], +a[1] - 1, +a[2]);
+}
+function addDaysIso_(iso, n) {
+  return Utilities.formatDate(new Date(isoToUtc_(iso) + n * 86400000), 'UTC', 'yyyy-MM-dd');
+}
+function dow_(iso) { return new Date(isoToUtc_(iso)).getUTCDay(); }
+function daysBetween_(a, b) { return Math.round((isoToUtc_(b) - isoToUtc_(a)) / 86400000); }
+function isWorkday_(iso) { var d = dow_(iso); return d !== 0 && d !== 6 && !MAIL_HOLIDAYS[iso]; }
+function md_(iso) { var a = String(iso).split('-'); return (+a[1]) + '/' + (+a[2]); }
+function mdw_(iso) { return md_(iso) + '(' + '일월화수목금토'.charAt(dow_(iso)) + ')'; }
+function byDate_(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
+function esc_(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
