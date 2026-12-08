@@ -23,7 +23,7 @@ import { applyCandidates, freshSteps, recomputeMaterial } from './engine/applyTe
 import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import { findMe, canEditProduct, canEditShared } from './data/people.js';
+import { findMe, canEditProduct, canEditShared, myProducts } from './data/people.js';
 import { registerUser, saveUsers, requestJoin } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
 import ViewAsDialog, { ViewAsBanner } from './components/ViewAsDialog.jsx';
@@ -98,7 +98,15 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
   const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
   const [hiddenProducts, setHiddenProducts] = useState(() => new Set()); // '전체 제품'에서 숨긴 제품
-  const [selectedId, setSelectedId] = useState(() => data.products[0]?.id || null);
+  // 달력에 올릴 제품: 내 제품 / 팀원 제품 켜고 끄기. 내 제품이 하나도 없으면 처음엔 팀원 제품을 켜 둬요.
+  const [show, setShow] = useState(() => {
+    const mine = myProducts(data.products, findMe(data.users || [], data.me) || data.meUser || null);
+    return { mine: true, team: mine.length === 0 };
+  });
+  const [selectedId, setSelectedId] = useState(() => {
+    const mine = myProducts(data.products, findMe(data.users || [], data.me) || data.meUser || null);
+    return (mine[0] || data.products[0])?.id || null;
+  });
   const [scope, setScope] = useState('one'); // 'one' = 이 제품만, 'all' = 전체 제품
   const [vendor, setVendor] = useState('전체');
   const [calMode, setCalMode] = useState('calendar'); // 'calendar' | 'list'
@@ -127,7 +135,14 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   const viewer = !!me?.viewer; // '보기' 권한: 보기만
   const admin = !!me?.admin;
   const sharedOk = canEditShared(me);
-  const product = products.find((p) => p.id === selectedId) || products[0] || null;
+  const myIds = new Set(myProducts(products, me).map((p) => p.id));
+  const isMine = (p) => myIds.has(p.id);
+  const pool = products.filter((p) => (isMine(p) ? show.mine : show.team));
+  const toggleShow = (k) => setShow((s) => {
+    const next = { ...s, [k]: !s[k] };
+    return next.mine || next.team ? next : s; // 둘 다 끄지는 못해요
+  });
+  const product = pool.find((p) => p.id === selectedId) || pool[0] || products.find((p) => p.id === selectedId) || products[0] || null;
   const detail = detailId ? findEvent(products, detailId) : null;
   // 다른 사람 제품은 보기만 (담당자 · 관리자만 고칠 수 있어요)
   const canEdit = (pid) => canEditProduct(products.find((p) => p.id === pid), me);
@@ -149,7 +164,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, settingsOpen]);
 
-  const visibleProducts = scope === 'one' ? (product ? [product] : []) : products;
+  const visibleProducts = scope === 'one' ? (product ? [product] : []) : pool;
   const vendorOptions = useMemo(
     () => [...new Set(visibleProducts.flatMap((p) => p.materials.map((m) => m.vendor)))],
     [visibleProducts]
@@ -291,6 +306,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
       vendors: [...new Set([...d.vendors, ...form.materials.map((m) => m.vendor)])],
     }));
     setSelectedId(pid);
+    if (!(me?.name && p.owner.split(/[,/]/).map((x) => x.trim()).includes(me.name))) setShow((x) => ({ ...x, team: true }));
     setDetailId(null);
     setScope('one');
     setVendor('전체');
@@ -555,7 +571,15 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 
   // ---------- 대시보드 → 달력 이동 ----------
   const openFromDash = ({ productId, date, eventId, view: v, scope: sc }) => {
-    if (productId) setSelectedId(productId);
+    if (productId) {
+      setSelectedId(productId);
+      // 팀원 제품을 눌러 들어왔으면 팀원 제품도 켜요
+      if (!myIds.has(productId)) setShow((s) => ({ ...s, team: true }));
+    } else {
+      // '크게 보기': 내 제품부터
+      const first = products.find((p) => myIds.has(p.id));
+      if (first) { setSelectedId(first.id); setShow({ mine: true, team: false }); }
+    }
     setScope(sc || 'one');
     setVendor('전체');
     setDetailId(eventId || null);
@@ -645,7 +669,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           ) : (
             <ProductSidebar
               product={product}
-              products={products}
+              products={pool.length ? pool : products}
               onSelect={(id) => { setSelectedId(id); setDetailId(null); setVendor('전체'); }}
               onNewProduct={sharedOk ? () => setDialog({ type: 'new' }) : null}
               readOnly={viewer ? 'viewer' : !canEdit(product.id)}
@@ -690,6 +714,12 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             center={<MonthNav view={view} onPrev={headerProps.onPrev} onNext={headerProps.onNext} />}
             right={(
               <div className="cal-mode-group">
+                <div className="segmented toggles" role="group" aria-label="달력에 보일 제품">
+                  <button className={show.mine ? 'on' : ''} aria-pressed={show.mine} onClick={() => toggleShow('mine')}
+                    title="내가 담당인 제품">내 제품</button>
+                  <button className={show.team ? 'on' : ''} aria-pressed={show.team} onClick={() => toggleShow('team')}
+                    title={admin ? '나 말고 다른 사람 제품 (관리자는 모든 팀)' : '같은 팀 다른 사람 제품'}>팀원 제품</button>
+                </div>
                 <button className="btn" onClick={headerProps.onToday}>오늘</button>
                 <div className="segmented" role="group" aria-label="보기 방식">
                   <button className={calMode === 'calendar' ? 'on' : ''} aria-pressed={calMode === 'calendar'} onClick={() => setCalMode('calendar')}>캘린더</button>
