@@ -26,6 +26,7 @@ import Dashboard from './components/Dashboard.jsx';
 import { findMe, canEditProduct, canEditShared } from './data/people.js';
 import { registerUser, saveUsers } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
+import ViewAsDialog, { ViewAsBanner } from './components/ViewAsDialog.jsx';
 
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
@@ -37,10 +38,12 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState({ state: 'demo' });
   // 'dashboard' = 첫 화면, 'calendar' = 큰 달력 (다시 불러와도 보던 화면 유지)
   const [page, setPage] = useState('dashboard');
+  // 관리자 "다른 사람으로 보기": { email, name } 이면 그 사람 화면으로 보여요 (저장 안 됨)
+  const [viewAs, setViewAs] = useState(null);
 
-  const load = (note) => {
+  const load = (note, as = null) => {
     setError(null);
-    loadAll()
+    loadAll(as?.email)
       .then((data) => setLoaded((x) => ({ data, key: (x?.key || 0) + 1, note })))
       .catch((e) => setError(e.message || String(e)));
   };
@@ -64,7 +67,16 @@ export default function App() {
     );
   }
   if (!loaded) return <div className="loading"><span className="muted">구글 시트에서 불러오는 중…</span></div>;
-  if (loaded.data.notRegistered) return <NotRegistered email={loaded.data.me} admins={loaded.data.adminContacts} onRetry={() => load()} />;
+  const startViewAs = (u) => { setViewAs(u); setLoaded(null); setPage('dashboard'); load(`${u.name}님 화면으로 보고 있어요.`, u); };
+  const exitViewAs = () => { setViewAs(null); setLoaded(null); load('내 화면으로 돌아왔어요.'); };
+  if (loaded.data.notRegistered) {
+    return (
+      <>
+        {viewAs && <ViewAsBanner who={viewAs} onExit={exitViewAs} />}
+        <NotRegistered email={loaded.data.me} admins={loaded.data.adminContacts} onRetry={() => load(null, viewAs)} preview={!!viewAs} />
+      </>
+    );
+  }
   return (
     <CalendarApp
       key={loaded.key}
@@ -73,12 +85,15 @@ export default function App() {
       saveStatus={saveStatus}
       page={page}
       setPage={setPage}
-      onReload={() => load('최신 내용을 다시 불러왔어요.')}
+      onReload={() => load('최신 내용을 다시 불러왔어요.', viewAs)}
+      viewAs={viewAs}
+      onViewAs={startViewAs}
+      onExitViewAs={exitViewAs}
     />
   );
 }
 
-function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onReload }) {
+function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onReload, viewAs, onViewAs, onExitViewAs }) {
   const [data, setData] = useState(initialData);
   setKinds(data.kinds); // 작업 유형 목록(이름·색)을 화면 전체에 반영
   const [hiddenKinds, setHiddenKinds] = useState(() => new Set()); // 달력에서 숨긴 작업 유형
@@ -429,6 +444,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     onTemplates: () => { setSettingsOpen(false); setDialog({ type: 'templates' }); },
     onDashboard: () => { setDetailId(null); setBanner(null); setPage('dashboard'); },
     onTeam: () => { setSettingsOpen(false); setDialog({ type: 'team' }); },
+    onViewAs: admin && !viewAs ? () => { setSettingsOpen(false); setDialog({ type: 'viewAs' }); } : null,
     onKinds: () => { setSettingsOpen(false); setDialog({ type: 'kinds' }); },
     onExport: doExport,
     onImportFile: pickImportFile,
@@ -477,6 +493,13 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
             setDialog(null);
             showToast(`팀원 목록을 저장했어요. (${users.length}명)`);
           }}
+        />
+      )}
+      {dialog?.type === 'viewAs' && (
+        <ViewAsDialog
+          users={(data.users || []).filter((u) => u.email && u.email.toLowerCase() !== (data.me || '').toLowerCase())}
+          onClose={() => setDialog(null)}
+          onPick={(u) => { setDialog(null); onViewAs({ email: u.email, name: u.name }); }}
         />
       )}
       {dialog?.type === 'kinds' && (
@@ -542,9 +565,12 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
     window.scrollTo(0, 0);
   };
 
+  const previewBar = viewAs ? <ViewAsBanner who={viewAs} onExit={onExitViewAs} /> : null;
+
   if (page === 'dashboard') {
     return (
       <>
+        {previewBar}
         <Dashboard
           products={products}
           users={data.users || []}
@@ -561,6 +587,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
           onToggleDone={toggleDone}
           canEdit={canEdit}
           onTeam={admin ? () => setDialog({ type: 'team' }) : null}
+          onViewAs={headerProps.onViewAs}
           onRegister={async (name, team) => {
             const users = await registerUser(data.users || [], data.me || '', name, team);
             setData((d) => ({ ...d, users }));
@@ -575,6 +602,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
   if (!product) {
     return (
       <div className="app">
+        {previewBar}
         <Header {...headerProps} />
         <EmptyState
           templates={data.templates}
@@ -589,6 +617,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 
   return (
     <div className="app">
+      {previewBar}
       <Header {...headerProps} />
       <div className="layout">
         <aside className="sidebar">
@@ -694,7 +723,7 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 
 
 // '사용자' 탭에 등록되지 않은 계정이 들어왔을 때: 데이터는 하나도 받지 않고 안내만 보여요.
-function NotRegistered({ email, admins, onRetry }) {
+function NotRegistered({ email, admins, onRetry, preview }) {
   return (
     <div className="loading">
       <div className="card not-registered">
@@ -704,7 +733,7 @@ function NotRegistered({ email, admins, onRetry }) {
         </p>
         <div className="strong">{email || '로그인한 회사 계정을 확인하지 못했어요. 회사 구글 계정으로 열었는지 확인해 주세요.'}</div>
         {admins && admins.length > 0 && <div className="muted small">관리자: {admins.join(', ')}</div>}
-        <button className="btn primary" onClick={onRetry}>등록됐어요, 다시 확인하기</button>
+        {!preview && <button className="btn primary" onClick={onRetry}>등록됐어요, 다시 확인하기</button>}
       </div>
     </div>
   );

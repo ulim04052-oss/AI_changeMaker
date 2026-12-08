@@ -68,6 +68,20 @@ function getData() {
   return JSON.stringify({ revision: fingerprint_(view), data: view.data, users: view.users, me: me.email, meUser: publicUser_(me) });
 }
 
+// 관리자 전용 "다른 사람으로 보기": 그 사람이 들어왔을 때와 똑같이 걸러서 보내요. (저장은 화면에서 막아요)
+function getDataAs(email) {
+  requireAdmin_();
+  var target = String(email || '').trim().toLowerCase();
+  var me = null;
+  readUsers_().forEach(function (u) { if (target && u.email.toLowerCase() === target) me = u; });
+  if (!me) return JSON.stringify({ notRegistered: true, me: target, adminContacts: adminNames_(), viewAs: true });
+  me = publicUser_(me);
+  me.email = target;
+  me.registered = true;
+  var view = viewFor_(readAll_(), me);
+  return JSON.stringify({ revision: 'view-as', data: view.data, users: view.users, me: me.email, meUser: me, viewAs: true });
+}
+
 // 시트 전체를 읽어서 화면용 모양으로 (아직 아무것도 거르지 않은 상태)
 function readAll_() {
   var products = readRows_('products');

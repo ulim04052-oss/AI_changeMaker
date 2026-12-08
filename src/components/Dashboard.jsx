@@ -12,7 +12,7 @@ const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
 // 첫 화면: 나의/팀의 제품 일정 한눈에 보기
 export default function Dashboard({
   products, users, meEmail, me, today, initialView, saveStatus, onRetrySave, onReload,
-  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam, canEdit = () => true,
+  onOpenCalendar, onOpenProduct, onOpenEvent, onToggleDone, onRegister, onTeam, onViewAs = null, canEdit = () => true,
 }) {
   const [scope, setScope] = useState('mine');
   const [filter, setFilter] = useState(null); // 팀 보기 안에서: { kind: 'member' | 'brand', name }
@@ -163,6 +163,7 @@ export default function Dashboard({
             )}
             {onTeam && <div className="menu-sep" />}
             {onTeam && <button className="menu-item" onClick={onTeam}>팀원 관리</button>}
+            {onViewAs && <button className="menu-item" onClick={onViewAs}>다른 사람 화면으로 보기</button>}
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
         </aside>

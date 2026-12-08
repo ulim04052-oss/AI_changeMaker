@@ -4,7 +4,7 @@ import { md } from '../engine/dates.js';
 export default function Header({
   onNew, settingsOpen, setSettingsOpen, saveStatus, onRetrySave, onReload,
   lastBackupAt, daysSinceBackup, onTemplates, onKinds, onDashboard, onTeam, onExport, onImportFile,
-  canEditShared = true, isAdmin = true, roleNote = null,
+  canEditShared = true, isAdmin = true, roleNote = null, onViewAs = null,
 }) {
   const fileRef = useRef(null);
   return (
@@ -27,6 +27,7 @@ export default function Header({
             {canEditShared && <button role="menuitem" className="menu-item" onClick={onTemplates}>부자재 필요 일정 관리</button>}
             {canEditShared && <button role="menuitem" className="menu-item" onClick={onKinds}>작업 유형 관리</button>}
             {isAdmin && <button role="menuitem" className="menu-item" onClick={onTeam}>팀원 관리</button>}
+            {onViewAs && <button role="menuitem" className="menu-item" onClick={onViewAs}>다른 사람 화면으로 보기</button>}
             <button role="menuitem" className="menu-item" disabled>업체 목록 <span className="soon">준비 중</span></button>
             <button role="menuitem" className="menu-item" disabled>보관한 제품 <span className="soon">준비 중</span></button>
             <div className="menu-sep" />
