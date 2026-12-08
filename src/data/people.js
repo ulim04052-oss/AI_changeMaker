@@ -32,8 +32,8 @@ export function teamMembers(users, me) {
 }
 
 // 권한 이름 (시트 '사용자' 탭 '권한' 칸): 보기 / 편집 / 관리자
-export const ROLES = ['보기', '편집', '관리자'];
-export const roleOf = (u) => (u?.admin ? '관리자' : u?.viewer ? '보기' : u?.role || '편집');
+export const ROLES = ['대기', '보기', '편집', '관리자'];
+export const roleOf = (u) => (u?.admin ? '관리자' : u?.viewer ? '보기' : u?.pending ? '대기' : u?.role || '편집');
 // 새 제품 · 필요 일정 · 작업 유형처럼 "제품 하나"가 아닌 걸 고칠 수 있는지 (보기 권한만 빼고 모두)
 export const canEditShared = (me) => !me?.viewer;
 

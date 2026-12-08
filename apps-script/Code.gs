@@ -13,7 +13,17 @@
  *  - 각자 "내 제품 + 같은 팀 제품"만 받아요. 다른 팀 제품은 서버가 아예 보내지 않아요.
  *  - '권한' 칸: 보기 = 보기만 / 편집(또는 빈칸) = 내가 담당인 제품 수정 / 관리자 = 모든 팀 보기·수정
  *  - 웹앱을 배포한 사람은 늘 관리자예요.
+ *
+ * 회사 계정 자동 등록
+ *  - 배포한 사람과 같은 회사 메일(@clio.co.kr 등)로 들어오면 '사용자' 탭에 저절로 들어가요.
+ *  - 회사 주소록(People API 서비스를 켜 둔 경우)에 부서가 있으면 그 부서가 팀이 되고 바로 쓸 수 있어요.
+ *  - 부서를 못 찾으면 본인이 팀을 고르고, 관리자가 팀원 관리에서 [승인]을 누르면 쓸 수 있어요. (권한 칸 '대기')
  */
+
+// true 로 바꾸면 본인이 팀을 고르자마자 승인 없이 바로 쓸 수 있어요.
+var AUTO_APPROVE = false;
+// 자동 등록된 사람의 기본 권한
+var DEFAULT_ROLE = '편집';
 
 var TABS = {
   products: { name: '제품', headers: ['id', '제품명', '담당', '유형', '제조사', '유통', '런칭일', '부자재 입고', '완제품 입고', '색', '입고 간격', '회의 날짜', '팀'] },
@@ -60,9 +70,10 @@ function getRevision() {
 
 function getData() {
   var me = currentUser_();
+  if (!me.registered && !me.pending) me = autoJoin_(me);
   if (!me.registered) {
-    // 등록 안 된 사람에게는 아무 데이터도 보내지 않아요.
-    return JSON.stringify({ notRegistered: true, me: me.email, adminContacts: adminNames_() });
+    // 등록(승인) 안 된 사람에게는 제품 데이터를 하나도 보내지 않아요.
+    return JSON.stringify(joinInfo_(me));
   }
   var view = viewFor_(readAll_(), me);
   return JSON.stringify({ revision: fingerprint_(view), data: view.data, users: view.users, me: me.email, meUser: publicUser_(me) });
@@ -74,7 +85,7 @@ function getDataAs(email) {
   var target = String(email || '').trim().toLowerCase();
   var me = null;
   readUsers_().forEach(function (u) { if (target && u.email.toLowerCase() === target) me = u; });
-  if (!me) return JSON.stringify({ notRegistered: true, me: target, adminContacts: adminNames_(), viewAs: true });
+  if (!me || me.pending) return JSON.stringify({ notRegistered: true, pending: !!me, me: target, adminContacts: adminNames_(), viewAs: true });
   me = publicUser_(me);
   me.email = target;
   me.registered = true;
@@ -137,7 +148,7 @@ function viewFor_(all, me) {
   Object.keys(all.data).forEach(function (k) { data[k] = all.data[k]; });
   data.products = all.data.products.filter(function (p) { return canSeeProduct_(p, me, teamNames); });
   var users = all.users.filter(function (u) {
-    return u.email.toLowerCase() === me.email || (!!me.team && u.team === me.team);
+    return u.email.toLowerCase() === me.email || (!u.pending && !!me.team && u.team === me.team);
   }).map(publicUser_);
   return { data: data, users: users };
 }
@@ -303,6 +314,7 @@ function roleOf_(text) {
   var t = String(text || '').trim();
   if (t === '관리자') return '관리자';
   if (t === '보기') return '보기';
+  if (t === '대기') return '대기';
   return '편집';
 }
 
@@ -311,12 +323,12 @@ function readUsers_() {
   return readRows_('users').map(function (r) {
     var email = String(r[2]).trim();
     var role = (!!email && email.toLowerCase() === boss) ? '관리자' : roleOf_(r[3]);
-    return { name: String(r[0]).trim(), team: String(r[1]).trim(), email: email, role: role, admin: role === '관리자', viewer: role === '보기' };
+    return { name: String(r[0]).trim(), team: String(r[1]).trim(), email: email, role: role, admin: role === '관리자', viewer: role === '보기', pending: role === '대기' };
   });
 }
 
 function publicUser_(u) {
-  return { name: u.name, team: u.team, email: u.email, role: u.role, admin: !!u.admin, viewer: !!u.viewer };
+  return { name: u.name, team: u.team, email: u.email, role: u.role, admin: !!u.admin, viewer: !!u.viewer, pending: !!u.pending };
 }
 
 // 지금 로그인한 사람. registered = '사용자' 탭에 이메일이 있음 (배포한 사람은 늘 통과)
@@ -325,10 +337,102 @@ function currentUser_() {
   var me = null;
   readUsers_().forEach(function (u) { if (email && u.email.toLowerCase() === email) me = u; });
   var boss = !!email && email === deployerEmail_().toLowerCase();
-  if (!me) me = { name: '', team: '', email: email, role: boss ? '관리자' : '', admin: boss, viewer: false };
+  if (!me) me = { name: '', team: '', email: email, role: boss ? '관리자' : '', admin: boss, viewer: false, pending: false };
   me.email = email;
-  me.registered = !!me.role;
+  me.registered = !!me.role && me.role !== '대기';
   return me;
+}
+
+// ---------- 회사 계정 자동 등록 ----------
+function companyDomain_() {
+  var d = (deployerEmail_().split('@')[1] || '').toLowerCase();
+  return /^(gmail\.com|googlemail\.com)$/.test(d) ? '' : d; // 개인 gmail 로 배포했으면 자동 등록 안 함
+}
+
+function isCompanyEmail_(email) {
+  var d = companyDomain_();
+  return !!d && !!email && email.toLowerCase().split('@')[1] === d;
+}
+
+// 회사 주소록에서 이름 · 부서 찾기. People API 서비스를 안 켰거나 회사가 막아 두었으면 null.
+function directoryLookup_(email) {
+  try {
+    if (typeof People === 'undefined') return null;
+    var res = People.People.searchDirectoryPeople({
+      query: email, readMask: 'names,emailAddresses,organizations',
+      sources: ['DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE'],
+    });
+    var hit = null;
+    (res.people || []).forEach(function (p) {
+      (p.emailAddresses || []).forEach(function (e) { if (String(e.value).toLowerCase() === email) hit = p; });
+    });
+    if (!hit) return null;
+    var name = hit.names && hit.names[0] ? hit.names[0].displayName || '' : '';
+    var org = (hit.organizations || []).filter(function (o) { return o.department; })[0];
+    return { name: String(name).trim(), team: org ? String(org.department).trim() : '' };
+  } catch (e) {
+    return null;
+  }
+}
+
+function upsertUser_(name, team, email, role) {
+  var sh = sheet_('users');
+  sh.getRange(1, 1, 1, TABS.users.headers.length).setValues([TABS.users.headers]);
+  var at = -1;
+  readRows_('users').forEach(function (r, i) { if (String(r[2]).trim().toLowerCase() === email.toLowerCase()) at = i; });
+  var range = at >= 0 ? sh.getRange(at + 2, 1, 1, 4) : sh.getRange(sh.getLastRow() + 1, 1, 1, 4);
+  range.setNumberFormat('@').setValues([[name, team, email, role]]);
+}
+
+// 처음 온 회사 계정: 주소록에 부서가 있으면 바로 등록해요. 없으면 그대로(팀 고르기 화면으로).
+function autoJoin_(me) {
+  if (!isCompanyEmail_(me.email)) return me;
+  var found = directoryLookup_(me.email);
+  if (!found || !found.team || !found.name || nameTaken_(found.name, me.email)) return me;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    upsertUser_(found.name, found.team, me.email, DEFAULT_ROLE);
+  } finally {
+    lock.releaseLock();
+  }
+  return currentUser_();
+}
+
+// 같은 이름이 다른 계정에 있는지 (담당자 칸이 이름으로 연결돼서 겹치면 안 돼요)
+function nameTaken_(name, email) {
+  return readUsers_().some(function (u) { return u.name === name && u.email.toLowerCase() !== email.toLowerCase(); });
+}
+
+// 등록 전 화면에 보낼 정보 (제품 데이터는 없음)
+function joinInfo_(me) {
+  var canJoin = isCompanyEmail_(me.email);
+  var found = canJoin && !me.pending ? directoryLookup_(me.email) : null;
+  var teams = [];
+  if (canJoin) readUsers_().forEach(function (u) { if (u.team && !u.pending && teams.indexOf(u.team) < 0) teams.push(u.team); });
+  return {
+    notRegistered: true, me: me.email, adminContacts: adminNames_(),
+    canJoin: canJoin, pending: !!me.pending, autoApprove: AUTO_APPROVE,
+    name: me.name || (found && found.name) || '', team: me.team || '', teams: teams.sort(),
+  };
+}
+
+// 팀 고르기 화면에서 [신청]을 누르면 불려요. 관리자 승인을 기다려요 (AUTO_APPROVE 면 바로 사용).
+function requestJoin(name, team) {
+  var me = currentUser_();
+  if (!isCompanyEmail_(me.email)) throw new Error('회사 계정으로만 신청할 수 있어요.');
+  if (me.registered) return JSON.stringify({ ok: true });
+  name = String(name || '').trim(); team = String(team || '').trim();
+  if (!name || !team) throw new Error('이름과 팀을 적어 주세요.');
+  if (nameTaken_(name, me.email)) throw new Error("'" + name + "' 이름은 이미 다른 분이 쓰고 있어요. 이름 뒤에 구분할 글자를 붙여 주세요. (예: " + name + 'B)');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    upsertUser_(name, team, me.email, AUTO_APPROVE ? DEFAULT_ROLE : '대기');
+  } finally {
+    lock.releaseLock();
+  }
+  return JSON.stringify({ ok: true, approved: AUTO_APPROVE });
 }
 
 function adminNames_() {
@@ -337,7 +441,7 @@ function adminNames_() {
 
 // 나와 같은 팀 사람들의 이름 (나 포함)
 function teamNames_(users, me) {
-  var names = users.filter(function (u) { return !!me.team && u.team === me.team; }).map(function (u) { return u.name; });
+  var names = users.filter(function (u) { return !u.pending && !!me.team && u.team === me.team; }).map(function (u) { return u.name; });
   if (me.name) names.push(me.name);
   return names;
 }

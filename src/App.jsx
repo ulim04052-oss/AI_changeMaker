@@ -24,7 +24,7 @@ import { PRODUCT_TYPES, setKinds } from './data/constants.js';
 import KindsDialog from './components/KindsDialog.jsx';
 import Dashboard from './components/Dashboard.jsx';
 import { findMe, canEditProduct, canEditShared } from './data/people.js';
-import { registerUser, saveUsers } from './storage/storage.js';
+import { registerUser, saveUsers, requestJoin } from './storage/storage.js';
 import TeamDialog from './components/TeamDialog.jsx';
 import ViewAsDialog, { ViewAsBanner } from './components/ViewAsDialog.jsx';
 
@@ -73,7 +73,7 @@ export default function App() {
     return (
       <>
         {viewAs && <ViewAsBanner who={viewAs} onExit={exitViewAs} />}
-        <NotRegistered email={loaded.data.me} admins={loaded.data.adminContacts} onRetry={() => load(null, viewAs)} preview={!!viewAs} />
+        <NotRegistered info={loaded.data} onRetry={() => load(null, viewAs)} preview={!!viewAs} />
       </>
     );
   }
@@ -722,18 +722,70 @@ function CalendarApp({ initialData, initialNote, saveStatus, page, setPage, onRe
 }
 
 
-// '사용자' 탭에 등록되지 않은 계정이 들어왔을 때: 데이터는 하나도 받지 않고 안내만 보여요.
-function NotRegistered({ email, admins, onRetry, preview }) {
+// '사용자' 탭에 등록(승인)되지 않은 계정이 들어왔을 때: 제품 데이터는 하나도 받지 않아요.
+//  - 회사 계정 + 처음: 이름 · 팀 골라서 신청 / 신청함: 승인 기다리는 중 / 회사 밖 계정: 안내만
+function NotRegistered({ info, onRetry, preview }) {
+  const { me: email, adminContacts: admins = [], canJoin, pending, teams = [] } = info;
+  const [name, setName] = useState(info.name || '');
+  const [team, setTeam] = useState(info.team || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [sent, setSent] = useState(false);
+  const adminLine = admins.length > 0 && <div className="muted small">관리자: {admins.join(', ')}</div>;
+
+  if (canJoin && (pending || sent)) {
+    return (
+      <div className="loading">
+        <div className="card not-registered">
+          <h2 style={{ margin: 0 }}>승인을 기다리고 있어요</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            {info.name || name}님, <b>{info.team || team}</b> 팀으로 신청했어요. 관리자가 승인하면 우리 팀 제품 일정이 보여요.
+          </p>
+          {adminLine}
+          {!preview && <button className="btn primary" onClick={onRetry}>승인됐는지 다시 확인하기</button>}
+        </div>
+      </div>
+    );
+  }
+  if (canJoin) {
+    const submit = async (ev) => {
+      ev.preventDefault();
+      setBusy(true); setErr('');
+      try {
+        const res = await requestJoin(name.trim(), team.trim());
+        if (res && res.approved) onRetry(); else setSent(true);
+      } catch (e) { setErr(e.message || String(e)); } finally { setBusy(false); }
+    };
+    return (
+      <div className="loading">
+        <form className="card not-registered" onSubmit={submit} style={{ alignItems: 'stretch', textAlign: 'left' }}>
+          <h2 style={{ margin: 0, textAlign: 'center' }}>처음 오셨네요</h2>
+          <p className="muted" style={{ margin: 0, textAlign: 'center' }}>이름과 팀을 알려 주세요. 관리자가 승인하면 우리 팀 제품 일정이 보여요.</p>
+          <label className="field"><span>이름</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} required placeholder="제품 담당자 칸에 쓰는 이름" disabled={preview} />
+          </label>
+          <label className="field"><span>팀</span>
+            <input className="input" value={team} onChange={(e) => setTeam(e.target.value)} required list="join-teams" placeholder="목록에서 고르거나 새로 적어요" disabled={preview} />
+            <datalist id="join-teams">{teams.map((t) => <option key={t} value={t} />)}</datalist>
+          </label>
+          <div className="muted small" style={{ textAlign: 'center' }}>{email}</div>
+          {err && <div className="danger-box">{err}</div>}
+          {!preview && <button className="btn primary" disabled={busy || !name.trim() || !team.trim()}>{busy ? '보내는 중…' : '승인 요청하기'}</button>}
+        </form>
+      </div>
+    );
+  }
   return (
     <div className="loading">
       <div className="card not-registered">
         <h2 style={{ margin: 0 }}>아직 등록되지 않은 계정이에요</h2>
         <p className="muted" style={{ margin: 0 }}>
-          제품 일정은 등록된 팀원만 볼 수 있어요. 관리자에게 아래 이메일을 알려 주고 등록을 부탁해 주세요.
+          {email ? '회사 구글 계정으로만 들어올 수 있어요. 회사 계정으로 로그인했는지 확인해 주세요.' : '로그인한 회사 계정을 확인하지 못했어요.'}
+          {' '}개인 gmail과 회사 계정이 같이 로그인돼 있으면, 회사 계정만 로그인한 창(개인정보 보호 창)에서 열어 보세요.
         </p>
-        <div className="strong">{email || '로그인한 회사 계정을 확인하지 못했어요. 회사 구글 계정으로 열었는지 확인해 주세요.'}</div>
-        {admins && admins.length > 0 && <div className="muted small">관리자: {admins.join(', ')}</div>}
-        {!preview && <button className="btn primary" onClick={onRetry}>등록됐어요, 다시 확인하기</button>}
+        {email && <div className="strong">{email}</div>}
+        {adminLine}
+        {!preview && <button className="btn primary" onClick={onRetry}>다시 확인하기</button>}
       </div>
     </div>
   );

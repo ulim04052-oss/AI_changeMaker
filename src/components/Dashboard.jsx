@@ -162,7 +162,10 @@ export default function Dashboard({
               </div>
             )}
             {onTeam && <div className="menu-sep" />}
-            {onTeam && <button className="menu-item" onClick={onTeam}>팀원 관리</button>}
+            {onTeam && <button className="menu-item" onClick={onTeam}>
+              <span className="grow">팀원 관리</span>
+              {users.some((u) => u.pending) && <span className="pending-badge" title="승인 기다리는 사람">승인 {users.filter((u) => u.pending).length}</span>}
+            </button>}
             {onViewAs && <button className="menu-item" onClick={onViewAs}>다른 사람 화면으로 보기</button>}
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
