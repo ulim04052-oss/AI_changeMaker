@@ -7,10 +7,16 @@
  *
  * 탭(시트) 구성: 제품 · 부자재 · 일정 · 이슈 메모 · 필요 일정 · 설정
  * ⚠️ 시트를 직접 고칠 때 'id'로 끝나는 칸은 바꾸지 마세요. 서로를 이어 주는 번호예요.
+ *
+ * 누가 무엇을 보나 (팀별 권한)
+ *  - '사용자' 탭에 이메일이 등록된 사람만 들어올 수 있어요. 등록 안 된 사람은 안내 화면만 봐요.
+ *  - 각자 "내 제품 + 같은 팀 제품"만 받아요. 다른 팀 제품은 서버가 아예 보내지 않아요.
+ *  - '권한' 칸: 보기 = 보기만 / 편집(또는 빈칸) = 내가 담당인 제품 수정 / 관리자 = 모든 팀 보기·수정
+ *  - 웹앱을 배포한 사람은 늘 관리자예요.
  */
-
+ 
 var TABS = {
-  products: { name: '제품', headers: ['id', '제품명', '담당', '유형', '제조사', '유통', '런칭일', '부자재 입고', '완제품 입고', '색', '입고 간격', '회의 날짜'] },
+  products: { name: '제품', headers: ['id', '제품명', '담당', '유형', '제조사', '유통', '런칭일', '부자재 입고', '완제품 입고', '색', '입고 간격', '회의 날짜', '팀'] },
   materials: { name: '부자재', headers: ['id', '제품 id', '부자재', '업체', '필요 일정', '제품명(참고)', '필요 일정 id'] },
   steps: { name: '일정', headers: ['id', '제품 id', '부자재 id', '단계', '작업 유형', '날짜', '규칙', '변경 기록', '제품명(참고)', '부자재(참고)', '완료'] },
   memos: { name: '이슈 메모', headers: ['id', '제품 id', '연결 일정 id', '내용', '제품명(참고)'] },
@@ -18,7 +24,7 @@ var TABS = {
   settings: { name: '설정', headers: ['항목', '값'] },
   users: { name: '사용자', headers: ['이름', '팀', '이메일', '권한'] },
 };
-
+ 
 // 작업 유형: 시트에는 사람이 읽기 쉬운 이름으로 저장해요.
 // 작업 유형 목록은 화면에서 바꿀 수 있어요(설정 탭 'kinds'). 아직 없으면 아래 기본값을 써요.
 var DEFAULT_KIND_NAMES = { meet: '보고/회의', sample: '샘플 요청', ct: 'CT', data: '데이터 아웃/입고', mold: '금형/발주', launch: '런칭' };
@@ -28,27 +34,42 @@ function kindNames_(kinds) {
   kinds.forEach(function (k) { map[k.id] = k.name; });
   return map;
 }
-
+ 
 // ---------- 웹앱 ----------
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('제품 일정 캘린더')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
-
+ 
 // ---------- 처음 한 번 실행: 탭 만들기 ----------
 function setup() {
   Object.keys(TABS).forEach(function (key) { sheet_(key); });
   if (getSetting_('revision') === '') setSetting_('revision', '0');
   SpreadsheetApp.getActive().toast('준비 끝! 이제 [배포] 버튼으로 웹앱을 만들면 돼요.', '제품 일정 캘린더', 8);
 }
-
+ 
 // ---------- 화면에서 부르는 함수들 ----------
+// 저장본 번호 = "내가 볼 수 있는 내용"의 지문(해시)이에요.
+// 다른 팀이 저장해도 내 화면 내용이 그대로면 번호도 그대로라서, 괜히 "다른 팀원이 먼저 고쳤어요"가 뜨지 않아요.
 function getRevision() {
-  return getSetting_('revision') || '0';
+  var me = currentUser_();
+  if (!me.registered) return 'none';
+  return fingerprint_(viewFor_(readAll_(), me));
 }
-
+ 
 function getData() {
+  var me = currentUser_();
+  if (!me.registered) {
+    // 등록 안 된 사람에게는 아무 데이터도 보내지 않아요.
+    return JSON.stringify({ notRegistered: true, me: me.email, adminContacts: adminNames_() });
+  }
+  var view = viewFor_(readAll_(), me);
+  return JSON.stringify({ revision: fingerprint_(view), data: view.data, users: view.users, me: me.email, meUser: publicUser_(me) });
+}
+ 
+// 시트 전체를 읽어서 화면용 모양으로 (아직 아무것도 거르지 않은 상태)
+function readAll_() {
   var products = readRows_('products');
   var materials = readRows_('materials');
   var steps = readRows_('steps');
@@ -56,7 +77,7 @@ function getData() {
   var templates = readRows_('templates');
   var savedKinds = parseJson_(getSetting_('kinds'), null);
   var kindByName = invert_(kindNames_(savedKinds));
-
+ 
   var data = {
     products: products.map(function (r) {
       var pid = r[0];
@@ -65,6 +86,7 @@ function getData() {
         launch: r[6], materialArrival: r[7], finishedArrival: r[8], color: r[9] || 'green',
         gaps: parseJson_(r[10], { finishedN: 1, finishedUnit: '달', materialN: 2, materialUnit: '주' }),
         meetings: parseJson_(r[11], {}),
+        team: r[12] || '',
         materials: materials.filter(function (m) { return m[1] === pid; }).map(function (m) {
           return {
             id: m[0], name: m[2], vendor: m[3], templateName: m[4], templateId: m[6] || null,
@@ -90,39 +112,71 @@ function getData() {
     kinds: savedKinds,
     lastBackupAt: getSetting_('lastBackupAt') || null,
   };
-  return JSON.stringify({ revision: getRevision(), data: data, users: readUsers_(), me: myEmail_() });
+  return { data: data, users: readUsers_() };
 }
-
+ 
+// 이 사람에게 보여 줄 것만 남기기: 관리자는 전부, 나머지는 내 제품 + 같은 팀 제품, 같은 팀 사람만
+function viewFor_(all, me) {
+  if (me.admin) return { data: all.data, users: all.users.map(publicUser_) };
+  var teamNames = teamNames_(all.users, me);
+  var data = {};
+  Object.keys(all.data).forEach(function (k) { data[k] = all.data[k]; });
+  data.products = all.data.products.filter(function (p) { return canSeeProduct_(p, me, teamNames); });
+  var users = all.users.filter(function (u) {
+    return u.email.toLowerCase() === me.email || (!!me.team && u.team === me.team);
+  }).map(publicUser_);
+  return { data: data, users: users };
+}
+ 
+function fingerprint_(view) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(view), Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+ 
 /**
- * 화면의 데이터 전체를 시트에 저장해요.
- * baseRevision: 화면이 불러왔던 저장본 번호. 그사이 다른 사람이 저장했으면 덮어쓰지 않고 알려줘요.
+ * 화면의 데이터를 시트에 저장해요.
+ * baseRevision: 화면이 불러왔던 저장본 번호. 그사이 내가 볼 수 있는 내용이 바뀌었으면 덮어쓰지 않고 알려줘요.
+ * 관리자가 아니면 화면이 보낸 것 중 "내가 고칠 수 있는 제품"만 반영하고, 나머지(다른 팀 제품 포함)는 시트에 있던 그대로 둬요.
  */
 function saveData(json, baseRevision) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var current = getRevision();
+    var me = currentUser_();
+    if (!me.registered) throw new Error('등록되지 않은 계정이라 저장할 수 없어요. 관리자에게 등록을 부탁해 주세요.');
+    if (me.viewer) throw new Error('보기 권한이라 저장할 수 없어요. 고쳐야 하면 관리자에게 편집 권한을 부탁해 주세요.');
+    var all = readAll_();
+    var current = fingerprint_(viewFor_(all, me));
     if (baseRevision !== null && baseRevision !== undefined && String(baseRevision) !== String(current)) {
       return { conflict: true, revision: current };
     }
     var d = JSON.parse(json);
-    // 다른 사람 제품은 담당자(또는 관리자)만 고칠 수 있어요. 아니면 시트에 있던 그대로 둬요.
-    var me = currentUser_();
     if (!me.admin) {
-      var old = JSON.parse(getData()).data.products;
-      var locked = {};
-      old.forEach(function (p) { if (!canEditProduct_(p, me)) locked[p.id] = p; });
-      var seen = {};
-      d.products = (d.products || []).map(function (p) {
-        seen[p.id] = true;
-        return locked[p.id] || p;
+      var teamNames = teamNames_(all.users, me);
+      var incoming = {};
+      (d.products || []).forEach(function (p) { incoming[p.id] = p; });
+      var stored = {};
+      var merged = [];
+      all.data.products.forEach(function (p) {
+        stored[p.id] = true;
+        var mine = canSeeProduct_(p, me, teamNames) && canEditProduct_(p, me);
+        if (!mine) { merged.push(p); return; } // 못 고치는 제품: 시트 그대로
+        var next = incoming[p.id];
+        if (!next) return; // 내가 고칠 수 있는 제품을 화면에서 지웠어요
+        next.team = p.team || me.team; // 팀 칸은 관리자만 바꿔요
+        merged.push(next);
       });
-      Object.keys(locked).forEach(function (id) { if (!seen[id]) d.products.push(locked[id]); });
+      (d.products || []).forEach(function (p) {
+        if (stored[p.id]) return;
+        p.team = me.team; // 새 제품은 만든 사람의 팀 제품이 돼요
+        merged.push(p);
+      });
+      d.products = merged;
     }
     var P = [], M = [], S = [], N = [];
     var KIND_NAMES = kindNames_(d.kinds);
     (d.products || []).forEach(function (p) {
-      P.push([p.id, p.name, p.owner || '', p.type || '', p.maker || '', p.channel || '', p.launch, p.materialArrival, p.finishedArrival, p.color || '', JSON.stringify(p.gaps || {}), JSON.stringify(p.meetings || {})]);
+      P.push([p.id, p.name, p.owner || '', p.type || '', p.maker || '', p.channel || '', p.launch, p.materialArrival, p.finishedArrival, p.color || '', JSON.stringify(p.gaps || {}), JSON.stringify(p.meetings || {}), p.team || '']);
       (p.materials || []).forEach(function (m) {
         M.push([m.id, p.id, m.name, m.vendor, m.templateName || '', p.name, m.templateId || '']);
         (m.steps || []).forEach(function (s) {
@@ -134,7 +188,7 @@ function saveData(json, baseRevision) {
       });
     });
     var T = (d.templates || []).map(function (t) { return [t.id, t.name, t.materialKind || '', JSON.stringify(t.steps || [])]; });
-
+ 
     writeRows_('products', P);
     writeRows_('materials', M);
     writeRows_('steps', S);
@@ -144,15 +198,15 @@ function saveData(json, baseRevision) {
     setSetting_('productTypes', JSON.stringify(d.productTypes || []));
     setSetting_('kinds', JSON.stringify(d.kinds || []));
     setSetting_('lastBackupAt', d.lastBackupAt || '');
-    var next = String(Number(current || 0) + 1);
-    setSetting_('revision', next);
-    setSetting_('마지막 저장', new Date().toLocaleString('ko-KR') + ' · ' + (Session.getActiveUser().getEmail() || ''));
-    return { revision: next };
+    setSetting_('revision', String(Number(getSetting_('revision') || 0) + 1));
+    setSetting_('마지막 저장', new Date().toLocaleString('ko-KR') + ' · ' + me.email);
+    SpreadsheetApp.flush();
+    return { revision: fingerprint_(viewFor_(readAll_(), me)) };
   } finally {
     lock.releaseLock();
   }
 }
-
+ 
 // ---------- 시트 도우미 ----------
 function sheet_(key) {
   var tab = TABS[key];
@@ -165,7 +219,7 @@ function sheet_(key) {
   }
   return sh;
 }
-
+ 
 // 2행부터 끝까지, 모두 글자로 읽기 (날짜가 날짜 형식으로 바뀌지 않게)
 function readRows_(key) {
   var sh = sheet_(key);
@@ -174,7 +228,7 @@ function readRows_(key) {
   var width = TABS[key].headers.length;
   return sh.getRange(2, 1, last - 1, width).getDisplayValues().filter(function (r) { return r[0] !== ''; });
 }
-
+ 
 function writeRows_(key, rows) {
   var sh = sheet_(key);
   var width = TABS[key].headers.length;
@@ -186,13 +240,13 @@ function writeRows_(key, rows) {
   range.setNumberFormat('@'); // 글자 그대로 저장 (2027-03-16 이 날짜로 바뀌지 않게)
   range.setValues(rows);
 }
-
+ 
 function getSetting_(name) {
   var rows = readRows_('settings');
   for (var i = 0; i < rows.length; i++) if (rows[i][0] === name) return rows[i][1];
   return '';
 }
-
+ 
 function setSetting_(name, value) {
   var sh = sheet_('settings');
   var rows = readRows_('settings');
@@ -208,64 +262,109 @@ function setSetting_(name, value) {
   r.setNumberFormat('@');
   r.setValues([[name, value]]);
 }
-
+ 
 function parseJson_(text, fallback) {
   try { return text ? JSON.parse(text) : fallback; } catch (e) { return fallback; }
 }
-
+ 
 function invert_(obj) {
   var out = {};
   Object.keys(obj).forEach(function (k) { out[obj[k]] = k; });
   return out;
 }
-
-// ---------- 사용자 (회사 구글 계정 ↔ 이름 · 팀) ----------
+ 
+// ---------- 사용자 (회사 구글 계정 ↔ 이름 · 팀 · 권한) ----------
 // '사용자' 탭은 앱 저장(saveData)이 건드리지 않아요. 시트에서 직접 고쳐도 안전해요.
+// '권한' 칸에 적을 수 있는 말: 보기 / 편집 / 관리자 (빈칸 = 편집)
 function myEmail_() {
   try { return Session.getActiveUser().getEmail() || ''; } catch (e) { return ''; }
 }
-
+ 
 // 웹앱을 배포한 사람(실행 계정)은 늘 관리자예요.
 function deployerEmail_() {
   try { return Session.getEffectiveUser().getEmail() || ''; } catch (e) { return ''; }
 }
-
+ 
+function roleOf_(text) {
+  var t = String(text || '').trim();
+  if (t === '관리자') return '관리자';
+  if (t === '보기') return '보기';
+  return '편집';
+}
+ 
 function readUsers_() {
   var boss = deployerEmail_().toLowerCase();
   return readRows_('users').map(function (r) {
     var email = String(r[2]).trim();
-    return {
-      name: String(r[0]).trim(), team: String(r[1]).trim(), email: email,
-      admin: String(r[3]).trim() === '관리자' || (!!email && email.toLowerCase() === boss),
-    };
+    var role = (!!email && email.toLowerCase() === boss) ? '관리자' : roleOf_(r[3]);
+    return { name: String(r[0]).trim(), team: String(r[1]).trim(), email: email, role: role, admin: role === '관리자', viewer: role === '보기' };
   });
 }
-
-// 지금 로그인한 사람 (등록 안 했으면 이메일만)
+ 
+function publicUser_(u) {
+  return { name: u.name, team: u.team, email: u.email, role: u.role, admin: !!u.admin, viewer: !!u.viewer };
+}
+ 
+// 지금 로그인한 사람. registered = '사용자' 탭에 이메일이 있음 (배포한 사람은 늘 통과)
 function currentUser_() {
   var email = myEmail_().toLowerCase();
   var me = null;
   readUsers_().forEach(function (u) { if (email && u.email.toLowerCase() === email) me = u; });
-  if (!me) me = { name: '', team: '', email: email, admin: !!email && email === deployerEmail_().toLowerCase() };
+  var boss = !!email && email === deployerEmail_().toLowerCase();
+  if (!me) me = { name: '', team: '', email: email, role: boss ? '관리자' : '', admin: boss, viewer: false };
+  me.email = email;
+  me.registered = !!me.role;
   return me;
 }
-
-// 담당자가 있고 내 이름이 없으면 (관리자 빼고) 못 고쳐요. 화면 canEditProduct와 같은 규칙.
+ 
+function adminNames_() {
+  return readUsers_().filter(function (u) { return u.admin && u.name; }).map(function (u) { return u.name; });
+}
+ 
+// 나와 같은 팀 사람들의 이름 (나 포함)
+function teamNames_(users, me) {
+  var names = users.filter(function (u) { return !!me.team && u.team === me.team; }).map(function (u) { return u.name; });
+  if (me.name) names.push(me.name);
+  return names;
+}
+ 
+function ownersOf_(p) {
+  return String(p.owner || '').split(/[,\/]/).map(function (x) { return x.trim(); }).filter(String);
+}
+ 
+// 볼 수 있는 제품: 관리자는 전부. 아니면 제품의 팀이 내 팀이거나, 담당자 중에 나 또는 우리 팀 사람이 있을 때
+function canSeeProduct_(p, me, teamNames) {
+  if (me.admin) return true;
+  if (me.team && p.team && p.team === me.team) return true;
+  return ownersOf_(p).some(function (n) { return teamNames.indexOf(n) >= 0; });
+}
+ 
+// 고칠 수 있는 제품: 보기 권한은 못 고쳐요. 관리자는 전부. 아니면 담당자에 내 이름이 있거나 담당자가 비었을 때.
+// 화면의 canEditProduct와 같은 규칙.
 function canEditProduct_(p, me) {
-  var owners = String(p.owner || '').split(/[,\/]/).map(function (x) { return x.trim(); }).filter(String);
-  if (!owners.length || me.admin) return true;
+  if (me.viewer) return false;
+  if (me.admin) return true;
+  var owners = ownersOf_(p);
+  if (!owners.length) return true;
   return !!me.name && owners.indexOf(me.name) >= 0;
 }
-
-// 대시보드에서 "내 정보 등록/수정"을 누르면 불려요. 로그인한 계정의 줄을 고치거나 새로 넣어요.
+ 
+function requireAdmin_() {
+  var me = currentUser_();
+  if (!me.admin) throw new Error('팀원 등록과 권한은 관리자만 바꿀 수 있어요.');
+  return me;
+}
+ 
+// 관리자가 "내 정보 등록/수정"을 누르면 불려요. 로그인한 계정의 줄을 고치거나 새로 넣어요.
 function registerUser(name, team) {
+  requireAdmin_();
   var email = myEmail_();
   if (!email) throw new Error('로그인한 회사 계정을 확인할 수 없어요.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     var sh = sheet_('users');
-    sh.getRange(1, 1, 1, 3).setValues([TABS.users.headers]);
+    sh.getRange(1, 1, 1, TABS.users.headers.length).setValues([TABS.users.headers]);
     var rows = readRows_('users');
     var at = -1;
     rows.forEach(function (r, i) { if (String(r[2]).trim().toLowerCase() === email.toLowerCase()) at = i; });
@@ -275,30 +374,23 @@ function registerUser(name, team) {
   } finally {
     lock.releaseLock();
   }
-  return JSON.stringify(readUsers_());
+  return JSON.stringify(readUsers_().map(publicUser_));
 }
-
-// 팀원 관리 창에서 저장하면 불려요. '사용자' 탭 전체를 이 목록으로 바꿔요.
+ 
+// 팀원 관리 창에서 저장하면 불려요(관리자만). '사용자' 탭 전체를 이 목록으로 바꿔요.
 function saveUsers(json) {
+  requireAdmin_();
   var list = JSON.parse(json) || [];
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    // '권한'은 관리자만 바꿀 수 있어요. 관리자가 아니면 원래 적힌 값을 그대로 둬요.
-    var me = currentUser_();
-    var oldRole = {};
-    readRows_('users').forEach(function (r) {
-      oldRole['e:' + String(r[2]).trim().toLowerCase()] = String(r[3]).trim();
-      oldRole['n:' + String(r[0]).trim()] = String(r[3]).trim();
-    });
     writeRows_('users', list.filter(function (u) { return u && String(u.name || '').trim(); }).map(function (u) {
-      var email = String(u.email || '').trim();
-      var role = me.admin ? (u.admin ? '관리자' : '')
-        : (email ? oldRole['e:' + email.toLowerCase()] : oldRole['n:' + String(u.name).trim()]) || '';
-      return [String(u.name).trim(), String(u.team || '').trim(), email, role];
+      var role = roleOf_(u.role || (u.admin ? '관리자' : ''));
+      return [String(u.name).trim(), String(u.team || '').trim(), String(u.email || '').trim(), role];
     }));
   } finally {
     lock.releaseLock();
   }
-  return JSON.stringify(readUsers_());
+  return JSON.stringify(readUsers_().map(publicUser_));
 }
+ 
