@@ -3,7 +3,7 @@ import { colorOf } from '../data/constants.js';
 import { allEvents, shortName } from '../data/selectors.js';
 import { holidayName, md, mdw, parse, toIso, weekday } from '../engine/dates.js';
 import { brandOf, myProducts, ownersOf, roleOf, teamMembers, teamProducts } from '../data/people.js';
-import { BRANDS, GUIDE_VIDEO_URL } from '../data/constants.js';
+import { GUIDE_VIDEO_URL } from '../data/constants.js';
 import { SaveStatus } from './Header.jsx';
 
 const addDays = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return toIso(d); };
@@ -43,6 +43,8 @@ export default function Dashboard({
   const members = teamMembers(users, me);
   const teamAll = mine ? [] : teamProducts(products, users, me);
   const countBy = (fn) => teamAll.filter(fn).length;
+  // 브랜드 목록 = 팀 제품 이름의 [ ] 안 글자 (제품이 없으면 비어 있어요)
+  const brands = [...new Set(teamAll.map(brandOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const pickFilter = (f) => { setScope('team'); setFilter(f); };
   const isF = (kind, name) => !mine && filter?.kind === kind && filter.name === name;
   const viewTitle = mine ? '나의 제품' : filter ? (filter.kind === 'member' ? `${filter.name} 담당 제품` : `${filter.name} 제품`) : '팀의 제품';
@@ -156,12 +158,12 @@ export default function Dashboard({
                 <button className="menu-item sub-head" aria-expanded={sub.brand} onClick={() => setSub((x) => ({ ...x, brand: !x.brand }))}>
                   <Chevron open={sub.brand} />브랜드별 제품
                 </button>
-                {sub.brand && BRANDS.map((b) => (
+                {sub.brand && (brands.length ? brands.map((b) => (
                   <button key={b} className={'menu-item sub-item' + (isF('brand', b) ? ' current' : '')}
                     aria-current={isF('brand', b) ? 'page' : undefined} onClick={() => pickFilter({ kind: 'brand', name: b })}>
                     <span className="grow">{b}</span><span className="muted small">{countBy((p) => brandOf(p) === b)}</span>
                   </button>
-                ))}
+                )) : <div className="muted small sub-empty">제품명 앞에 [브랜드]를 적어 등록하면 여기에 생겨요.</div>)}
               </div>
             )}
             {onTeam && <div className="menu-sep" />}
