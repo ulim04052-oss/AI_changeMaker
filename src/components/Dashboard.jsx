@@ -3,7 +3,7 @@ import { colorOf } from '../data/constants.js';
 import { allEvents, shortName } from '../data/selectors.js';
 import { holidayName, md, mdw, parse, toIso, weekday } from '../engine/dates.js';
 import { brandOf, myProducts, ownersOf, roleOf, teamMembers, teamProducts } from '../data/people.js';
-import { BRANDS } from '../data/constants.js';
+import { BRANDS, GUIDE_VIDEO_URL } from '../data/constants.js';
 import { SaveStatus } from './Header.jsx';
 
 const addDays = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return toIso(d); };
@@ -172,6 +172,11 @@ export default function Dashboard({
             {onViewAs && <button className="menu-item" onClick={onViewAs}>다른 사람 화면으로 보기</button>}
           </nav>
           <p className="foot-note">메뉴를 바꾸면 가운데 달력, 제품 목록, 오른쪽 업무가 함께 바뀌어요.</p>
+          {GUIDE_VIDEO_URL && (
+            <a className="btn guide-btn" href={GUIDE_VIDEO_URL} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">▶</span> 사용 가이드 영상 보기
+            </a>
+          )}
         </aside>
 
         <main className="dash-main">

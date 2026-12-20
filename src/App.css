@@ -349,6 +349,8 @@ select.input { padding-right: 28px; }
 .dash-me-name { font-size: 16px; }
 .dash-email { word-break: break-all; }
 .dash-nav { padding: 6px; gap: 2px; }
+.guide-btn { justify-content: center; gap: 8px; text-decoration: none; color: var(--ink); background: #fff; font-weight: 700; }
+.guide-btn span { font-size: 12px; }
 .dash-nav .menu-item.current { background: var(--ink); color: #fff; }
 .dash-cal-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .mini-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid #E6E6E1; border-radius: 8px; overflow: hidden; }
