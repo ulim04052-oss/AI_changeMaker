@@ -100,3 +100,7 @@ export const MEETINGS = ['컨셉회의', '개발회의'];
 
 // 브랜드: 제품명 맨 앞 [ ] 안의 글자로 알아봐요. 예) [타입넘버] 핸드크림 40ml
 export const BRANDS = ['더마토리', '힐링버드', '타입넘버'];
+
+// 대시보드 왼쪽 아래 '사용 가이드 영상' 버튼이 여는 주소 (구글 드라이브 공유 링크)
+// 영상을 바꾸면 이 주소만 고치면 돼요.
+export const GUIDE_VIDEO_URL = 'https://drive.google.com/file/d/1GqRNih2gzHyKfyyVcth3iq4SrRcmtWF1/view';
